@@ -414,19 +414,19 @@ Focused, streamlined interactive surveillance simulator featuring:
     }
 
     #canvasWrapper {
-      position: relative;
-      width: 100%;
-      max-width: 1280px;
-      aspect-ratio: 1000 / 600;
-      margin: 0 auto;
-      background: #0f172a;
-      border: 2px solid var(--border-strong);
-      border-radius: var(--radius-lg);
-      overflow: hidden;
-      box-shadow: var(--shadow-lg);
-      touch-action: none;
-      user-select: none;
-    }
+  position: relative;
+  width: min(100%, calc((100vh - 220px) * (1000 / 600)));
+  max-width: 1120px;
+  aspect-ratio: 1000 / 600;
+  margin: 0 auto;
+  background: #0f172a;
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  box-shadow: var(--shadow-lg);
+  touch-action: none;
+  user-select: none;
+} 
 
     #stationCanvas {
       display: block;
