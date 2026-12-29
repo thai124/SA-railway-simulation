@@ -5,8 +5,8 @@ ISRAEL RAILWAYS — LIVE SANDBOX & SITUATIONAL AWARENESS ANALYTICS SIMULATOR
 ================================================================================
 Focused, streamlined interactive surveillance simulator featuring:
   - Fast Launch Screen with optional Session Label and primary start CTA
-  - Full Israel Railways ('רכבת ישראל') top-down architectural station canvas
-    with dual parallel tracks, block signaling, and procedural textures
+  - Full Israel Railways ('רכבת ישראל') 3D CCTV / Isometric Surveillance view
+    powered by Three.js with dual parallel tracks, PBR materials & lighting
   - Top-Docked Live Sandbox Control Bar ('סרגל שליטה חי — ארגז חול') for
     real-time crowd density, luggage ratio, bench seating, signal-to-noise
     salience ('עדין / בולט'), train triggers, and 1-click behavioral anomalies
@@ -20,6 +20,7 @@ Focused, streamlined interactive surveillance simulator featuring:
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Israel Railways — Live Sandbox &amp; Situational Awareness Simulator</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <style>
     :root {
       --bg-app: #0b1120;
@@ -414,25 +415,39 @@ Focused, streamlined interactive surveillance simulator featuring:
     }
 
     #canvasWrapper {
-  position: relative;
-  width: min(100%, calc((100vh - 220px) * (1000 / 600)));
-  max-width: 1120px;
-  aspect-ratio: 1000 / 600;
-  margin: 0 auto;
-  background: #0f172a;
-  border: 2px solid var(--border-strong);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-  box-shadow: var(--shadow-lg);
-  touch-action: none;
-  user-select: none;
-} 
+      position: relative;
+      width: min(100%, calc((100vh - 220px) * (1000 / 600)));
+      max-width: 1120px;
+      aspect-ratio: 1000 / 600;
+      margin: 0 auto;
+      background: #0f172a;
+      border: 2px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      box-shadow: var(--shadow-lg);
+      touch-action: none;
+      user-select: none;
+    }
 
     #stationCanvas {
-      display: block;
+      display: none;
       width: 100%;
       height: 100%;
       cursor: crosshair;
+    }
+
+    #threeContainer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+
+    #threeContainer canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
     }
 
     /* Subtle Hover-to-Reveal Entity Tooltip */
@@ -776,6 +791,82 @@ Focused, streamlined interactive surveillance simulator featuring:
       color: #ffffff;
     }
 
+    /* Multi-Camera CCTV Switcher Bar & Live REC OSD */
+    #cctvCamBar {
+      position: absolute;
+      bottom: 10px;
+      left: 10px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(15, 23, 42, 0.86);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(71, 85, 105, 0.85);
+      border-radius: 999px;
+      padding: 4px 6px;
+      z-index: 30;
+      direction: rtl;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+    }
+
+    #cctvCamBar button {
+      min-height: 24px;
+      padding: 3px 9px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      border-radius: 999px;
+      background: rgba(30, 41, 59, 0.75);
+      border: 1px solid transparent;
+      color: #cbd5e1;
+      white-space: nowrap;
+    }
+
+    #cctvCamBar button:hover:not(:disabled) {
+      background: rgba(51, 65, 85, 0.95);
+      color: #f8fafc;
+    }
+
+    #cctvCamBar button.active-cam {
+      background: rgba(6, 78, 59, 0.88);
+      border-color: #34d399;
+      color: #ecfdf5;
+      box-shadow: 0 0 10px rgba(52, 211, 153, 0.55);
+    }
+
+    #cctvOsdBadge {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(9, 13, 22, 0.78);
+      border: 1px solid rgba(51, 65, 85, 0.85);
+      border-radius: 6px;
+      padding: 4px 9px;
+      font-size: 0.73rem;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      color: #e2e8f0;
+      z-index: 30;
+      pointer-events: none;
+      direction: ltr;
+    }
+
+    .rec-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #ef4444;
+      box-shadow: 0 0 6px rgba(239, 68, 68, 0.9);
+      animation: recPulse 1.1s infinite ease-in-out;
+    }
+
+    @keyframes recPulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.25; }
+    }
+
     /* Top-Docked Live Sandbox Control Bar ('סרגל שליטה חי — ארגז חול') */
     #sandboxTopBar {
       display: block;
@@ -917,12 +1008,12 @@ Focused, streamlined interactive surveillance simulator featuring:
     <div class="launch-wrapper">
       <div class="launch-card">
         <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
-          <span class="badge badge-hit ltr">ISRAEL RAILWAYS &bull; LIVE SANDBOX</span>
+          <span class="badge badge-hit ltr">ISRAEL RAILWAYS &bull; LIVE SANDBOX 3D</span>
           <span class="ltr mono" style="font-size:0.78rem; color:#94a3b8;">Endsley L1 / L2 / L3 Surveillance</span>
         </div>
         <h1>סימולטור בקרה וערנות מצבית — רכבת ישראל</h1>
         <p style="margin-bottom:16px;">
-          סביבת הדגמה וניטור בזמן אמת (Live Sandbox) הכוללת שליטה חיה בצפיפות הקהל, תנועת רכבות דו-מסילתית, הזרקת תרחישים התנהגותיים וניתוח קינמטיקה וערנות מצבית.
+          סביבת הדגמה וניטור בזמן אמת (Live Sandbox 3D CCTV) הכוללת שליטה חיה בצפיפות הקהל, תנועת רכבות דו-מסילתית, הזרקת תרחישים התנהגותיים וניתוח קינמטיקה וערנות מצבית.
         </p>
 
         <!-- Recover Last Session Banner -->
@@ -944,11 +1035,11 @@ Focused, streamlined interactive surveillance simulator featuring:
           <div class="legend-chip"><span class="dot-swatch" style="background:#FACC15;"></span> <strong>לחיצה 1:</strong> סמן מעקב צהוב (L1)</div>
           <div class="legend-chip"><span class="dot-swatch" style="background:#EF4444;"></span> <strong>לחיצה 2:</strong> אימות אדום + הזעקה (L2/L3)</div>
           <div class="legend-chip"><span class="dot-swatch" style="background:#F97316;"></span> <strong>התארגנות חריגה:</strong> קריסת מרחב אישי</div>
-          <div class="legend-chip"><span class="sq-swatch" style="background:#1E3A8A; border:2px solid #F59E0B;"></span> <strong>צוות תחנה:</strong> כתפיים כתומות בולטות</div>
+          <div class="legend-chip"><span class="sq-swatch" style="background:#1E3A8A; border:2px solid #F59E0B;"></span> <strong>צוות תחנה:</strong> אפוד זוהר צהוב/כתום</div>
         </div>
 
         <button type="button" id="btnLaunchSandbox" class="btn-emerald" style="width:100%; min-height:48px; font-size:1.05rem;">
-          🎛️ התחל סימולציה (ארגז חול חי)
+          🎛️ התחל סימולציה (ארגז חול חי 3D)
         </button>
       </div>
     </div>
@@ -966,6 +1057,9 @@ Focused, streamlined interactive surveillance simulator featuring:
       </div>
 
       <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <!-- Subtle 3D Camera Angle Toggle -->
+        <button type="button" id="btnCameraToggle" class="btn-sm btn-primary" title="Switch 3D Camera Perspective">📷 CCTV / Top-Down 3D</button>
+
         <!-- Researcher Layer Controls Docked Outside Station Map -->
         <aside id="layerControlPanel" data-aoi="layer_panel">
           <div id="layerPanelHeader" title="Toggle Visual &amp; Measurement Layers">
@@ -993,7 +1087,7 @@ Focused, streamlined interactive surveillance simulator featuring:
       <div class="sb-top-header">
         <div class="sb-top-title">
           <span>🎛️ סרגל שליטה חי — ארגז חול (Live Sandbox Control Bar)</span>
-          <span class="badge badge-hit ltr">REAL-TIME</span>
+          <span class="badge badge-hit ltr">REAL-TIME 3D</span>
         </div>
         <button type="button" id="btnSbFinishToDebrief" class="btn-sm btn-emerald" style="min-height:34px; font-size:0.84rem;">
           📊 סיים ועבור לניתוח נתונים
@@ -1072,9 +1166,27 @@ Focused, streamlined interactive surveillance simulator featuring:
       </div>
     </section>
 
-    <!-- Main 2D Israel Railways Surveillance Stage -->
+    <!-- Main 3D Three.js Israel Railways Surveillance Stage -->
     <div id="canvasWrapper">
       <canvas id="stationCanvas"></canvas>
+      <div id="threeContainer"></div>
+
+      <!-- Live CCTV OSD Badge -->
+      <div id="cctvOsdBadge">
+        <span class="rec-dot"></span>
+        <span>REC</span>
+        <span style="color:#64748b;">|</span>
+        <span id="cctvOsdText">CAM 1 — מבט כללי</span>
+      </div>
+
+      <!-- Compact Multi-Camera CCTV Switcher Pill Bar -->
+      <div id="cctvCamBar" role="toolbar" aria-label="CCTV Camera Switcher">
+        <button type="button" data-cam-id="1" class="active-cam">1: כללי</button>
+        <button type="button" data-cam-id="2">2: כניסה</button>
+        <button type="button" data-cam-id="3">3: רציף</button>
+        <button type="button" data-cam-id="4">4: תפעול</button>
+        <button type="button" data-cam-id="5">5: מבט-על</button>
+      </div>
 
       <!-- Subtle Hover-to-Reveal Entity Card -->
       <div id="entityTooltip"></div>
@@ -1117,6 +1229,14 @@ Focused, streamlined interactive surveillance simulator featuring:
 
       <!-- 6 Summary KPI Tiles -->
       <div class="kpi-grid" id="debriefKpiGrid"></div>
+
+      <!-- SDT & SA Breakdown Table by AOI -->
+      <div class="card">
+        <h3>פירוט SDT ומודעות מצבית לפי אזור עניין (By AOI — אזורי עניין)</h3>
+        <div class="table-scroll">
+          <table id="aoiSdtSummaryTable"></table>
+        </div>
+      </div>
 
       <!-- 4 Pure SVG Psychometric & Trajectory Charts -->
       <div class="grid-2">
@@ -1227,6 +1347,13 @@ Focused, streamlined interactive surveillance simulator featuring:
         <p class="field-help" style="margin-top:8px; text-align:center;">
           Note: Cursor dwell heatmap serves as a spatial interaction/attention proxy, not direct eye-tracking.
         </p>
+
+        <div style="margin-top:16px;">
+          <h3 style="margin-bottom:8px;">Camera Usage vs. Spatial Attention (זמן שהייה במצלמות CCTV)</h3>
+          <div class="table-scroll">
+            <table id="cameraDwellTable"></table>
+          </div>
+        </div>
       </div>
 
       <!-- Worked Calculations & Data Quality Audit -->
@@ -3558,835 +3685,1518 @@ Focused, streamlined interactive surveillance simulator featuring:
       updateSandboxDrawerTelemetry();
     }
 
-    function rebuildStaticStationCaches(effPr) {
-      const targetW = Math.round(MAP_W * effPr);
-      const targetH = Math.round(MAP_H * effPr);
-      if (staticLayerCache.width !== targetW || staticLayerCache.height !== targetH) {
-        staticLayerCache.width = targetW;
-        staticLayerCache.height = targetH;
-        staticLayerCache.baseCanvas.width = targetW;
-        staticLayerCache.baseCanvas.height = targetH;
-        staticLayerCache.dangerCanvas.width = targetW;
-        staticLayerCache.dangerCanvas.height = targetH;
-        staticLayerCache.baseDirty = true;
-        staticLayerCache.dangerDirty = true;
+    // =========================================================================
+    // === 3B. THREE.JS 3D CCTV / ISOMETRIC SURVEILLANCE RENDERING ENGINE      ===
+    // =========================================================================
+    const SCALE_3D = 0.05;
+    function to3DX(x) { return (x - 500) * SCALE_3D; }
+    function to3DZ(y) { return (y - 300) * SCALE_3D; }
+    function to2DX(wx) { return wx / SCALE_3D + 500; }
+    function to2DY(wz) { return wz / SCALE_3D + 300; }
+
+    const threeState = {
+      initialized: false,
+      renderer: null,
+      scene: null,
+      camera: null,
+      cameraMode: "cctv", // "cctv" or "topdown"
+      activeCamId: 1,
+      camTargetPos: null,
+      camTargetLookAt: null,
+      camCurrentLookAt: null,
+      raycaster: null,
+      groundPlane: null,
+      entityMeshes: new Map(),
+      trainMeshes: new Map(),
+      escortMeshes: [],
+      turnstileArms: [],
+      depotDoorPivot: null,
+      depotBeaconMesh: null,
+      depotBeaconLight: null,
+      cabAlertLed: null,
+      track1SignalRed: null,
+      track1SignalGreen: null,
+      pinGroup: null,
+      pinFloorRing: null,
+      pinBadge: null,
+      pinRingMat: null,
+      pinBadgeMat: null
+    };
+
+    const CAMERAS = {
+      1: {
+        id: 1,
+        label: "1: כללי",
+        osdName: "CAM 1 — מבט כללי",
+        pos: [0, 29, 25],
+        lookAt: [0, 0.4, -1.2]
+      },
+      2: {
+        id: 2,
+        label: "2: כניסה",
+        osdName: "CAM 2 — אולם כניסה ושערים",
+        pos: [-22, 13.5, 11],
+        lookAt: [-15.5, 0.5, -2.5]
+      },
+      3: {
+        id: 3,
+        label: "3: רציף",
+        osdName: "CAM 3 — רציף מרכזי ופס צהוב",
+        pos: [-18, 8.5, 13.5],
+        lookAt: [4, 0.8, 4.2]
+      },
+      4: {
+        id: 4,
+        label: "4: תפעול",
+        osdName: "CAM 4 — מתחם תפעול ובקרה",
+        pos: [12, 12.5, 10.5],
+        lookAt: [18.5, 1.2, -5.5]
+      },
+      5: {
+        id: 5,
+        label: "5: מבט-על",
+        osdName: "CAM 5 — תקריב רציף 90°",
+        pos: [0, 44, 0.5],
+        lookAt: [0, 0, 0]
+      }
+    };
+
+    function switchCctvCamera(camId, instant = false, source = "ui") {
+      const preset = CAMERAS[camId] || CAMERAS[1];
+      threeState.activeCamId = preset.id;
+      threeState.cameraMode = preset.id === 5 ? "topdown" : "cctv";
+
+      if (threeState.camTargetPos && threeState.camTargetLookAt) {
+        threeState.camTargetPos.set(...preset.pos);
+        threeState.camTargetLookAt.set(...preset.lookAt);
+        if (instant && threeState.camera && threeState.camCurrentLookAt) {
+          threeState.camera.position.copy(threeState.camTargetPos);
+          threeState.camCurrentLookAt.copy(threeState.camTargetLookAt);
+          threeState.camera.lookAt(threeState.camCurrentLookAt);
+        }
       }
 
-      if (staticLayerCache.baseDirty) {
-        const bCtx = staticLayerCache.baseCanvas.getContext("2d");
-        bCtx.save();
-        bCtx.scale(effPr, effPr);
-        bCtx.clearRect(0, 0, MAP_W, MAP_H);
+      document.querySelectorAll("#cctvCamBar button[data-cam-id]").forEach(btn => {
+        btn.classList.toggle("active-cam", Number(btn.getAttribute("data-cam-id")) === preset.id);
+      });
 
-        bCtx.fillStyle = stationTextures.platformPattern || "#cbd5e1";
-        bCtx.fillRect(0, 0, MAP_W, MAP_H);
+      const osdText = document.getElementById("cctvOsdText");
+      if (osdText) osdText.textContent = preset.osdName;
 
-        bCtx.strokeStyle = "rgba(100, 116, 139, 0.42)";
-        bCtx.lineWidth = 1;
-        for (let tx = 190; tx < ZONES.depot.x; tx += 45) {
-          bCtx.beginPath();
-          bCtx.moveTo(tx, 0);
-          bCtx.lineTo(tx, ZONES.yellowStrip.y);
-          bCtx.stroke();
-        }
-        for (let ty = 45; ty < ZONES.yellowStrip.y; ty += 45) {
-          bCtx.beginPath();
-          bCtx.moveTo(ZONES.entrance.w, ty);
-          bCtx.lineTo(ZONES.depot.x, ty);
-          bCtx.stroke();
-        }
-
-        const lightXs = [320, 505, 690];
-        for (const lx of lightXs) {
-          const rad = bCtx.createRadialGradient(lx, 185, 10, lx, 185, 160);
-          rad.addColorStop(0, "rgba(255, 255, 255, 0.28)");
-          rad.addColorStop(1, "rgba(255, 255, 255, 0)");
-          bCtx.fillStyle = rad;
-          bCtx.beginPath();
-          bCtx.arc(lx, 185, 160, 0, Math.PI * 2);
-          bCtx.fill();
-        }
-
-        bCtx.fillStyle = stationTextures.entrancePattern || "#94a3b8";
-        bCtx.fillRect(ZONES.entrance.x, ZONES.entrance.y, ZONES.entrance.w, ZONES.entrance.h);
-        bCtx.strokeStyle = "#334155";
-        bCtx.lineWidth = 2;
-        bCtx.strokeRect(ZONES.entrance.x, ZONES.entrance.y, ZONES.entrance.w, ZONES.entrance.h);
-
-        const kioskYs = [72, 184, 296];
-        for (const ky of kioskYs) {
-          bCtx.fillStyle = "#1e3a8a";
-          bCtx.strokeStyle = "#f8fafc";
-          bCtx.lineWidth = 1.5;
-          bCtx.fillRect(14, ky, 30, 52);
-          bCtx.strokeRect(14, ky, 30, 52);
-          bCtx.fillStyle = "#38bdf8";
-          bCtx.fillRect(38, ky + 10, 4, 32);
-        }
-        bCtx.fillStyle = "#0f172a";
-        bCtx.font = "bold 10px sans-serif";
-        bCtx.textAlign = "center";
-        bCtx.fillText("מכונות כרטוס", 42, 60);
-
-        bCtx.fillStyle = "#1e293b";
-        bCtx.fillRect(185, 48, 10, 326);
-        for (const ts of ZONES.turnstiles) {
-          bCtx.fillStyle = "#64748b";
-          bCtx.fillRect(184, ts.y, 12, ts.h);
-          bCtx.fillStyle = "#0f172a";
-          bCtx.fillRect(ts.x - 8, ts.y, 16, 10);
-          bCtx.fillRect(ts.x - 8, ts.y + ts.h - 10, 16, 10);
-          bCtx.strokeStyle = "rgba(30, 41, 59, 0.5)";
-          bCtx.lineWidth = 1.5;
-          bCtx.beginPath();
-          bCtx.moveTo(135, ts.y + 4); bCtx.lineTo(190, ts.y + 4);
-          bCtx.moveTo(135, ts.y + ts.h - 4); bCtx.lineTo(190, ts.y + ts.h - 4);
-          bCtx.stroke();
-        }
-        bCtx.fillStyle = "#0f172a";
-        bCtx.font = "bold 10px sans-serif";
-        bCtx.fillText("שערי תיקוף", 160, 62);
-
-        const db = ZONES.departureBoard;
-        bCtx.fillStyle = "#090d16";
-        bCtx.strokeStyle = "#475569";
-        bCtx.lineWidth = 2;
-        bCtx.fillRect(db.x, db.y, db.w, db.h);
-        bCtx.strokeRect(db.x, db.y, db.w, db.h);
-        bCtx.fillStyle = "#f59e0b";
-        bCtx.font = "bold 11px monospace";
-        bCtx.textAlign = "center";
-        bCtx.fillText("14:18 ת״א מרכז | 14:26 נתב״ג", db.x + db.w / 2, db.y + 20);
-
-        const sb = ZONES.stationSignboard;
-        bCtx.fillStyle = "#172554";
-        bCtx.strokeStyle = "#ffffff";
-        bCtx.lineWidth = 2;
-        bCtx.fillRect(sb.x, sb.y, sb.w, sb.h);
-        bCtx.strokeRect(sb.x, sb.y, sb.w, sb.h);
-        bCtx.fillStyle = "#ffffff";
-        bCtx.font = "bold 11px sans-serif";
-        bCtx.textAlign = "center";
-        bCtx.fillText("רציף 1 | הרצליה", sb.x + sb.w / 2, sb.y + 18);
-
-        const eg = ZONES.exitGate;
-        bCtx.fillStyle = "#064e3b";
-        bCtx.strokeStyle = "#10b981";
-        bCtx.lineWidth = 2;
-        bCtx.fillRect(eg.x, eg.y, eg.w, eg.h);
-        bCtx.strokeRect(eg.x, eg.y, eg.w, eg.h);
-        bCtx.fillStyle = "#a7f3d0";
-        bCtx.font = "bold 12px sans-serif";
-        bCtx.fillText("שער יציאה", eg.x + eg.w / 2, eg.y + 18);
-
-        const kk = ZONES.kiosk;
-        bCtx.fillStyle = "rgba(15, 23, 42, 0.28)";
-        bCtx.fillRect(kk.x + 3, kk.y + 4, kk.w, kk.h);
-        bCtx.fillStyle = "#334155";
-        bCtx.strokeStyle = "#f8fafc";
-        bCtx.lineWidth = 1.5;
-        bCtx.fillRect(kk.x, kk.y, kk.w, kk.h);
-        bCtx.strokeRect(kk.x, kk.y, kk.w, kk.h);
-        bCtx.fillStyle = "#f59e0b";
-        bCtx.fillRect(kk.x + kk.w - 6, kk.y + 6, 6, kk.h - 12);
-        bCtx.fillStyle = "#f8fafc";
-        bCtx.font = "bold 11px sans-serif";
-        bCtx.textAlign = "center";
-        bCtx.fillText("קיוסק", kk.x + kk.w / 2 - 2, kk.y + kk.h / 2 + 4);
-
-        for (const b of ZONES.benches) {
-          bCtx.fillStyle = "rgba(15, 23, 42, 0.28)";
-          bCtx.fillRect(b.x + 3, b.y + 4, b.w, b.h);
-          bCtx.fillStyle = "#94a3b8";
-          bCtx.fillRect(b.x, b.y, b.w, b.h);
-          bCtx.strokeStyle = "#475569";
-          bCtx.lineWidth = 1.5;
-          bCtx.strokeRect(b.x, b.y, b.w, b.h);
-          bCtx.fillStyle = "#e2e8f0";
-          bCtx.fillRect(b.x + 6, b.y + 4, b.w - 12, 7);
-          bCtx.fillRect(b.x + 6, b.y + 15, b.w - 12, 7);
-          bCtx.fillStyle = "#334155";
-          const divStep = b.w / 4;
-          for (let d = 0; d <= 4; d++) {
-            bCtx.fillRect(b.x + d * divStep - 1.5, b.y - 2, 3, b.h + 4);
-          }
-
-          bCtx.fillStyle = "#1e293b";
-          bCtx.font = "bold 10px sans-serif";
-          bCtx.textAlign = "center";
-          bCtx.fillText("ספסלי המתנה", b.x + b.w / 2, b.y - 5);
-        }
-
-        bCtx.fillStyle = stationTextures.ballastPattern || "#78716c";
-        bCtx.fillRect(ZONES.tracks.x, ZONES.tracks.y, ZONES.tracks.w, ZONES.tracks.h);
-
-        bCtx.fillStyle = "#e2e8f0";
-        bCtx.fillRect(0, 450, MAP_W, 3);
-        bCtx.fillRect(0, 480, MAP_W, 3);
-
-        bCtx.fillStyle = "#334155";
-        bCtx.fillRect(0, 504, MAP_W, 8);
-        bCtx.strokeStyle = "#cbd5e1";
-        bCtx.lineWidth = 1.2;
-        for (let fx = 8; fx < MAP_W; fx += 18) {
-          bCtx.beginPath();
-          bCtx.moveTo(fx, 503);
-          bCtx.lineTo(fx + 9, 513);
-          bCtx.moveTo(fx + 9, 503);
-          bCtx.lineTo(fx, 513);
-          bCtx.stroke();
-        }
-
-        bCtx.fillStyle = "#e2e8f0";
-        bCtx.fillRect(0, 538, MAP_W, 3);
-        bCtx.fillRect(0, 568, MAP_W, 3);
-
-        bCtx.fillStyle = "#f8fafc";
-        bCtx.font = "bold 11px sans-serif";
-        bCtx.textAlign = "left";
-        bCtx.fillText("מסילה 1 (רציף)", 16, 470);
-        bCtx.fillText("מסילה 2 (מהירה)", 16, 558);
-
-        bCtx.fillStyle = "#0f172a";
-        bCtx.font = "bold 14px sans-serif";
-        bCtx.textAlign = "center";
-        bCtx.fillText("אולם כניסה ושערים", 95, 28);
-        bCtx.restore();
-        staticLayerCache.baseDirty = false;
+      const btn = document.getElementById("btnCameraToggle");
+      if (btn) {
+        btn.textContent = preset.id === 5 ? "📷 Top-Down 3D" : "📷 CCTV / Top-Down 3D";
       }
 
-      if (staticLayerCache.dangerDirty) {
-        const dCtx = staticLayerCache.dangerCanvas.getContext("2d");
-        dCtx.save();
-        dCtx.scale(effPr, effPr);
-        dCtx.clearRect(0, 0, MAP_W, MAP_H);
-
-        dCtx.fillStyle = "#f8fafc";
-        dCtx.fillRect(ZONES.yellowStrip.x, ZONES.yellowStrip.y + ZONES.yellowStrip.h - 6, ZONES.yellowStrip.w, 6);
-
-        dCtx.fillStyle = "#facc15";
-        dCtx.fillRect(ZONES.yellowStrip.x, ZONES.yellowStrip.y, ZONES.yellowStrip.w, ZONES.yellowStrip.h - 6);
-        dCtx.fillStyle = "rgba(161, 98, 7, 0.52)";
-        for (let tx = ZONES.yellowStrip.x + 8; tx < ZONES.yellowStrip.x + ZONES.yellowStrip.w - 6; tx += 12) {
-          for (let ty = ZONES.yellowStrip.y + 6; ty < ZONES.yellowStrip.y + ZONES.yellowStrip.h - 9; ty += 12) {
-            dCtx.beginPath();
-            dCtx.arc(tx, ty, 2.3, 0, Math.PI * 2);
-            dCtx.fill();
-          }
-        }
-        dCtx.strokeStyle = "#eab308";
-        dCtx.lineWidth = 1.5;
-        dCtx.strokeRect(ZONES.yellowStrip.x, ZONES.yellowStrip.y, ZONES.yellowStrip.w, ZONES.yellowStrip.h);
-
-        const dangerHex = SANDBOX_CONFIG.color_danger_zone;
-        dCtx.fillStyle = hexToRgba(dangerHex, 0.12);
-        dCtx.fillRect(ZONES.tracks.x, ZONES.tracks.y, ZONES.tracks.w, ZONES.tracks.h);
-        dCtx.fillStyle = hexToRgba(dangerHex, 0.24);
-        dCtx.fillRect(ZONES.depot.x, ZONES.depot.y, ZONES.depot.w, ZONES.depot.h);
-
-        dCtx.strokeStyle = dangerHex;
-        dCtx.lineWidth = 2.5;
-        dCtx.strokeRect(ZONES.tracks.x, ZONES.tracks.y, ZONES.tracks.w, ZONES.tracks.h);
-        dCtx.strokeRect(ZONES.depot.x, ZONES.depot.y, ZONES.depot.w, ZONES.depot.h);
-
-        const cab = ZONES.controlCabinet;
-        dCtx.fillStyle = "#7f1d1d";
-        dCtx.strokeStyle = "#fecaca";
-        dCtx.lineWidth = 1.8;
-        dCtx.fillRect(cab.x, cab.y, cab.w, cab.h);
-        dCtx.strokeRect(cab.x, cab.y, cab.w, cab.h);
-        dCtx.fillStyle = "#facc15";
-        dCtx.beginPath();
-        dCtx.arc(cab.x + 13, cab.y + 14, 3.5, 0, Math.PI * 2);
-        dCtx.fill();
-        dCtx.fillStyle = "#4ade80";
-        dCtx.beginPath();
-        dCtx.arc(cab.x + 31, cab.y + 14, 3.5, 0, Math.PI * 2);
-        dCtx.fill();
-
-        dCtx.textAlign = "center";
-        dCtx.font = "bold 12px sans-serif";
-        dCtx.fillStyle = "#422006";
-        dCtx.fillText("פס אזהרה צהוב", 505, 398);
-
-        dCtx.fillStyle = "#fecaca";
-        dCtx.font = "bold 13px sans-serif";
-        dCtx.fillText("מתחם תפעול ובקרה", 910, 36);
-        dCtx.font = "11px sans-serif";
-        dCtx.fillText("צוות בלבד", 910, 54);
-        dCtx.fillText("ארון בקרה", cab.x + 22, cab.y + 70);
-        dCtx.restore();
-        staticLayerCache.dangerDirty = false;
+      if (session && source !== "init") {
+        logRawEvent("camera_switch", `Switched to ${preset.osdName} (${source})`, {
+          camera_id: preset.id,
+          camera_name: preset.osdName
+        });
       }
     }
 
-    function renderStationCanvas() {
-      const canvas = document.getElementById("stationCanvas");
-      if (!canvas) return;
-      const effPr = Math.min(2, window.devicePixelRatio || 1.5);
-
-      rebuildStaticStationCaches(effPr);
-
-      const targetW = Math.round(MAP_W * effPr);
-      const targetH = Math.round(MAP_H * effPr);
-      if (canvas.width !== targetW || canvas.height !== targetH) {
-        canvas.width = targetW;
-        canvas.height = targetH;
+    function makeCanvasTexture(width, height, drawFn) {
+      const c = document.createElement("canvas");
+      c.width = width;
+      c.height = height;
+      drawFn(c.getContext("2d"), width, height);
+      const tex = new THREE.CanvasTexture(c);
+      if (threeState.renderer) {
+        tex.anisotropy = threeState.renderer.capabilities.getMaxAnisotropy();
       }
+      tex.needsUpdate = true;
+      return tex;
+    }
 
-      const ctx = canvas.getContext("2d");
-      ctx.save();
-      ctx.imageSmoothingEnabled = true;
-      ctx.clearRect(0, 0, targetW, targetH);
+    function applyCameraMode(mode) {
+      if (!threeState.camera) return;
+      switchCctvCamera(mode === "topdown" ? 5 : 1, false, "hud_toggle");
+    }
 
-      // Layer 1: Base Israel Railways Station Architecture
-      const lBase = getLayer("base_station");
-      if (lBase && lBase.visible) {
-        ctx.globalAlpha = lBase.opacity;
-        ctx.drawImage(staticLayerCache.baseCanvas, 0, 0);
-      }
+    function initThreeScene() {
+      if (threeState.initialized) return;
+      const container = document.getElementById("threeContainer");
+      if (!container || typeof THREE === "undefined") return;
 
-      // Layer 4: Tactile Yellow Strip & Operations Room Boundaries
-      const lDanger = getLayer("danger_zones");
-      if (lDanger && lDanger.visible) {
-        ctx.globalAlpha = lDanger.opacity;
-        ctx.drawImage(staticLayerCache.dangerCanvas, 0, 0);
-      }
+      const w = container.clientWidth || 1000;
+      const h = container.clientHeight || 600;
 
-      ctx.scale(effPr, effPr);
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance", preserveDrawingBuffer: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(w, h, false);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 0.85;
+      renderer.outputEncoding = THREE.sRGBEncoding;
 
-      // Rapidly blinking Control Cabinet LED during depot_intrusion tampering
-      if (simState.activeTrial?.spec?.scenario_type === "depot_intrusion") {
-        const cab = ZONES.controlCabinet;
-        const blinkOn = Math.floor(performance.now() / 110) % 2 === 0;
-        ctx.save();
-        ctx.fillStyle = blinkOn ? "#ef4444" : "#fef08a";
-        ctx.beginPath();
-        ctx.arc(cab.x + 22, cab.y + 30, blinkOn ? 5.2 : 3.2, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      }
+      container.innerHTML = "";
+      container.appendChild(renderer.domElement);
 
-      // Classic Circular White-Face Israel Railways Station Clock with Red Second Hand
-      if (lBase && lBase.visible) {
-        ctx.save();
-        const clk = ZONES.stationClock;
-        ctx.fillStyle = "#ffffff";
-        ctx.strokeStyle = "#172554";
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(clk.x, clk.y, clk.r, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0b1220);
+      scene.fog = null;
 
-        ctx.strokeStyle = "#0f172a";
-        ctx.lineWidth = 1.5;
-        for (let h = 0; h < 12; h++) {
-          const ang = (h / 12) * Math.PI * 2;
-          ctx.beginPath();
-          ctx.moveTo(clk.x + Math.cos(ang) * (clk.r - 4), clk.y + Math.sin(ang) * (clk.r - 4));
-          ctx.lineTo(clk.x + Math.cos(ang) * (clk.r - 1.5), clk.y + Math.sin(ang) * (clk.r - 1.5));
-          ctx.stroke();
-        }
-        const simSec = simState.shiftElapsedMs / 1000;
-        const minAng = ((18 + simSec / 60) / 60) * Math.PI * 2 - Math.PI / 2;
-        const hrAng = ((2 + 18 / 60) / 12) * Math.PI * 2 - Math.PI / 2;
-        const secAng = ((simSec % 60) / 60) * Math.PI * 2 - Math.PI / 2;
+      // Subtle procedural environment reflection map via PMREMGenerator
+      try {
+        const pmrem = new THREE.PMREMGenerator(renderer);
+        const envScene = new THREE.Scene();
+        envScene.background = new THREE.Color(0x334155);
+        const envTop = new THREE.Mesh(
+          new THREE.PlaneGeometry(40, 40),
+          new THREE.MeshBasicMaterial({ color: 0xbfdbfe, side: THREE.DoubleSide })
+        );
+        envTop.position.y = 12;
+        envTop.rotation.x = Math.PI / 2;
+        envScene.add(envTop);
+        const envGround = new THREE.Mesh(
+          new THREE.PlaneGeometry(40, 40),
+          new THREE.MeshBasicMaterial({ color: 0x1e293b, side: THREE.DoubleSide })
+        );
+        envGround.position.y = -6;
+        envGround.rotation.x = Math.PI / 2;
+        envScene.add(envGround);
+        scene.environment = pmrem.fromScene(envScene).texture;
+        pmrem.dispose();
+      } catch (_err) {}
 
-        ctx.strokeStyle = "#0f172a";
-        ctx.lineWidth = 2.2;
-        ctx.beginPath();
-        ctx.moveTo(clk.x, clk.y);
-        ctx.lineTo(clk.x + Math.cos(hrAng) * 9, clk.y + Math.sin(hrAng) * 9);
-        ctx.moveTo(clk.x, clk.y);
-        ctx.lineTo(clk.x + Math.cos(minAng) * 14, clk.y + Math.sin(minAng) * 14);
-        ctx.stroke();
+      const camera = new THREE.PerspectiveCamera(48, w / h, 0.1, 220);
+      threeState.renderer = renderer;
+      threeState.scene = scene;
+      threeState.camera = camera;
+      threeState.raycaster = new THREE.Raycaster();
+      threeState.groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+      threeState.camTargetPos = new THREE.Vector3(...CAMERAS[1].pos);
+      threeState.camTargetLookAt = new THREE.Vector3(...CAMERAS[1].lookAt);
+      threeState.camCurrentLookAt = new THREE.Vector3(...CAMERAS[1].lookAt);
+      switchCctvCamera(1, true, "init");
 
-        ctx.strokeStyle = "#dc2626";
-        ctx.lineWidth = 1.3;
-        ctx.beginPath();
-        ctx.moveTo(clk.x, clk.y);
-        ctx.lineTo(clk.x + Math.cos(secAng) * 15, clk.y + Math.sin(secAng) * 15);
-        ctx.stroke();
-        ctx.restore();
-      }
+      // Atmospheric Lighting + High-Res Shadows
+      const hemiLight = new THREE.HemisphereLight(0x94a3b8, 0x1e293b, 0.45);
+      scene.add(hemiLight);
 
-      // Animated Swinging Turnstile Arms & Gate Breach Beacon Ring
-      ctx.save();
-      for (const ts of ZONES.turnstiles) {
-        const swingAngle = (ts.swing || 0) * (Math.PI / 2.2);
-        const pivotY = ts.y + 10;
-        const armLen = ts.h - 20;
-        ctx.strokeStyle = "#0284c7";
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.moveTo(ts.x, pivotY);
-        ctx.lineTo(ts.x + Math.sin(swingAngle) * armLen, pivotY + Math.cos(swingAngle) * armLen);
-        ctx.stroke();
+      const dirLight = new THREE.DirectionalLight(0xfff7ed, 1.1);
+      dirLight.position.set(14, 34, 22);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.set(2048, 2048);
+      dirLight.shadow.camera.near = 2;
+      dirLight.shadow.camera.far = 90;
+      dirLight.shadow.camera.left = -30;
+      dirLight.shadow.camera.right = 30;
+      dirLight.shadow.camera.top = 24;
+      dirLight.shadow.camera.bottom = -24;
+      dirLight.shadow.bias = -0.0004;
+      dirLight.shadow.normalBias = 0.02;
+      dirLight.shadow.radius = 2;
+      scene.add(dirLight);
 
-        if ((ts.breachFlashMs || 0) > 0) {
-          const pulse = 0.55 + 0.45 * Math.sin(performance.now() * 0.025);
-          const cy = ts.y + ts.h / 2;
-          ctx.strokeStyle = pulse > 0.75 ? "#EF4444" : "#F59E0B";
-          ctx.fillStyle = hexToRgba("#EF4444", 0.22 * pulse);
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.arc(ts.x, cy, 24 + pulse * 6, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-        }
-      }
-      ctx.restore();
+      const platLight1 = new THREE.PointLight(0xfef9c3, 0.45, 28);
+      platLight1.position.set(-8, 8, -3);
+      scene.add(platLight1);
 
-      // Operations & Control Room High-Clarity Doors + Overhead Red/Green Indicator Beacon
-      ctx.save();
-      const gateOpen = simState.depotGateUnlatched;
-      const gx = ZONES.depotGate.x;
-      const gy = ZONES.depotGate.y;
-      const gh = ZONES.depotGate.h;
+      const platLight2 = new THREE.PointLight(0xe0f2fe, 0.45, 28);
+      platLight2.position.set(6, 8, -3);
+      scene.add(platLight2);
 
-      const beaconX = 814;
-      const beaconY = 144;
-      const pulse = 0.65 + 0.35 * Math.sin(performance.now() * 0.015);
-      if (gateOpen) {
-        ctx.fillStyle = hexToRgba("#10B981", 0.28 * pulse);
-        ctx.beginPath();
-        ctx.arc(beaconX, beaconY, 13 + pulse * 3, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.strokeStyle = "#6ee7b7";
-        ctx.lineWidth = 1.8;
-        ctx.beginPath();
-        ctx.arc(beaconX, beaconY, 11, 0, Math.PI * 2);
-        ctx.stroke();
-
-        ctx.fillStyle = "#10B981";
-        ctx.beginPath();
-        ctx.arc(beaconX, beaconY, 6.5, 0, Math.PI * 2);
-        ctx.fill();
-      } else {
-        ctx.fillStyle = "rgba(239, 68, 68, 0.24)";
-        ctx.beginPath();
-        ctx.arc(beaconX, beaconY, 11, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = "#EF4444";
-        ctx.beginPath();
-        ctx.arc(beaconX, beaconY, 6, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      if (gateOpen) {
-        ctx.fillStyle = "rgba(16, 185, 129, 0.28)";
-        ctx.fillRect(gx - 2, gy, 18, gh);
-        ctx.strokeStyle = "#10B981";
-        ctx.lineWidth = 2;
-        ctx.strokeRect(gx - 2, gy, 18, gh);
-
-        ctx.save();
-        ctx.translate(gx + 4, gy + 2);
-        ctx.rotate(-0.58);
-        ctx.fillStyle = "#334155";
-        ctx.strokeStyle = "#10B981";
-        ctx.lineWidth = 2;
-        ctx.fillRect(0, 0, 36, 7);
-        ctx.strokeRect(0, 0, 36, 7);
-        ctx.restore();
-
-        ctx.fillStyle = "#6ee7b7";
-        ctx.font = "bold 11px sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText("פתוח", 864, gy + gh / 2 + 4);
-      } else {
-        const halfH = gh / 2 - 1;
-        ctx.fillStyle = "#7f1d1d";
-        ctx.strokeStyle = "#1e293b";
-        ctx.lineWidth = 1.6;
-        ctx.fillRect(gx - 4, gy, 8, halfH);
-        ctx.strokeRect(gx - 4, gy, 8, halfH);
-        ctx.fillRect(gx - 4, gy + halfH + 2, 8, halfH);
-        ctx.strokeRect(gx - 4, gy + halfH + 2, 8, halfH);
-
-        ctx.fillStyle = "#EF4444";
-        ctx.fillRect(gx - 5, gy + halfH - 2, 10, 6);
-
-        ctx.fillStyle = "#fca5a5";
-        ctx.font = "bold 11px sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText("סגור", 864, gy + gh / 2 + 4);
-      }
-      ctx.restore();
-
-      // Track 1 Trackside Signal Light
-      const dockedTrain = simState.trains.find(t => t.trackNumber === 1 && t.isStopping && t.state === "dwelling");
-      const signalGreen = Boolean(dockedTrain);
-      ctx.save();
-      const sigX = 760;
-      const sigY = 431;
-      ctx.fillStyle = "#0f172a";
-      ctx.strokeStyle = "#cbd5e1";
-      ctx.lineWidth = 1.5;
-      ctx.fillRect(sigX - 18, sigY - 11, 36, 20);
-      ctx.strokeRect(sigX - 18, sigY - 11, 36, 20);
-      ctx.fillStyle = !signalGreen ? "#ef4444" : "#450a0a";
-      ctx.beginPath();
-      ctx.arc(sigX - 8, sigY - 1, 5.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = signalGreen ? "#10b981" : "#064e3b";
-      ctx.beginPath();
-      ctx.arc(sigX + 8, sigY - 1, 5.5, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.font = "bold 11px sans-serif";
-      ctx.textAlign = "right";
-      ctx.fillStyle = signalGreen ? "#6ee7b7" : "#fecaca";
-      ctx.fillText(
-        signalGreen ? "ירוק: רכבת בתחנה" : "אדום: מסילה פנויה - זהירות",
-        sigX - 24,
-        sigY + 3
-      );
-      ctx.restore();
-
-      // Layer 8: Optional Motion Trails
-      const lKin = getLayer("kinematics_trails");
-      if (lKin && lKin.visible) {
-        ctx.save();
-        for (const ent of simState.entities) {
-          if (!ent.trail || ent.trail.length < 2) continue;
-          const layerObj = ent.isAnomaly ? getLayer("anomaly_entities") : getLayer("ambient_traffic");
-          if (!layerObj || !layerObj.visible) continue;
-          const baseCol = ent.coatColor || (ent.kind === "luggage" ? SANDBOX_CONFIG.color_luggage_passenger
-            : ent.kind === "staff" ? SANDBOX_CONFIG.color_staff
-            : SANDBOX_CONFIG.color_regular_passenger);
-          for (let i = 1; i < ent.trail.length; i++) {
-            const p0 = ent.trail[i - 1];
-            const p1 = ent.trail[i];
-            const ageRatio = i / ent.trail.length;
-            ctx.globalAlpha = lKin.opacity * ageRatio * 0.25;
-            ctx.strokeStyle = baseCol;
-            ctx.lineWidth = 2.5;
-            ctx.beginPath();
-            ctx.moveTo(p0.x, p0.y);
-            ctx.lineTo(p1.x, p1.y);
-            ctx.stroke();
+      // Platform Tiled Floor Texture (Granite tile grid with mortar seams, grain & bumpMap)
+      const platformTex = makeCanvasTexture(256, 256, (c, w, h) => {
+        c.fillStyle = "#b9c2cd";
+        c.fillRect(0, 0, w, h);
+        // Slightly uneven tile-to-tile tonal shades
+        const tileShades = ["#b8c1cc", "#adb7c4", "#b2bcc8", "#a8b2bf"];
+        for (let r = 0; r < 2; r++) {
+          for (let col = 0; col < 2; col++) {
+            c.fillStyle = tileShades[(r * 2 + col) % tileShades.length];
+            c.fillRect(col * (w / 2), r * (h / 2), w / 2, h / 2);
           }
         }
-        ctx.restore();
+        // Subtle grime & micro-scuffs
+        for (let s = 0; s < 26; s++) {
+          const sx = (s * 47) % w;
+          const sy = (s * 83) % h;
+          const sr = 10 + (s % 4) * 6;
+          const scuff = c.createRadialGradient(sx, sy, 1, sx, sy, sr);
+          scuff.addColorStop(0, "rgba(30, 41, 59, 0.08)");
+          scuff.addColorStop(1, "rgba(30, 41, 59, 0)");
+          c.fillStyle = scuff;
+          c.beginPath();
+          c.arc(sx, sy, sr, 0, Math.PI * 2);
+          c.fill();
+        }
+        for (let i = 0; i < 1100; i++) {
+          const shade = i % 3 === 0 ? "rgba(71,85,105,0.16)" : (i % 3 === 1 ? "rgba(255,255,255,0.11)" : "rgba(30,41,59,0.11)");
+          c.fillStyle = shade;
+          c.fillRect((i * 73) % w, (i * 137) % h, 2, 2);
+        }
+        c.strokeStyle = "rgba(51, 65, 85, 0.62)";
+        c.lineWidth = 3;
+        c.strokeRect(1.5, 1.5, w - 3, h - 3);
+        c.beginPath();
+        c.moveTo(w / 2, 0); c.lineTo(w / 2, h);
+        c.moveTo(0, h / 2); c.lineTo(w, h / 2);
+        c.stroke();
+      });
+      platformTex.wrapS = platformTex.wrapT = THREE.RepeatWrapping;
+      platformTex.repeat.set(10, 6);
+
+      const platformBumpTex = makeCanvasTexture(256, 256, (c, w, h) => {
+        c.fillStyle = "#d4d4d4";
+        c.fillRect(0, 0, w, h);
+        for (let i = 0; i < 700; i++) {
+          c.fillStyle = i % 2 === 0 ? "#bfbfbf" : "#e5e5e5";
+          c.fillRect((i * 73) % w, (i * 137) % h, 2, 2);
+        }
+        c.strokeStyle = "#404040";
+        c.lineWidth = 4;
+        c.strokeRect(2, 2, w - 4, h - 4);
+        c.beginPath();
+        c.moveTo(w / 2, 0); c.lineTo(w / 2, h);
+        c.moveTo(0, h / 2); c.lineTo(w, h / 2);
+        c.stroke();
+      });
+      platformBumpTex.wrapS = platformBumpTex.wrapT = THREE.RepeatWrapping;
+      platformBumpTex.repeat.set(10, 6);
+
+      const platformMat = new THREE.MeshStandardMaterial({
+        map: platformTex,
+        bumpMap: platformBumpTex,
+        bumpScale: 0.045,
+        roughness: 0.86,
+        metalness: 0.04,
+        envMapIntensity: 0.2
+      });
+
+      const platW = 1000 * SCALE_3D;
+      const platD = 420 * SCALE_3D;
+      const platformMesh = new THREE.Mesh(new THREE.BoxGeometry(platW, 0.8, platD), platformMat);
+      platformMesh.position.set(0, -0.4, to3DZ(210));
+      platformMesh.receiveShadow = true;
+      scene.add(platformMesh);
+
+      // Entrance Hall slightly distinct slate concrete floor
+      const entFloor = new THREE.Mesh(
+        new THREE.BoxGeometry(ZONES.entrance.w * SCALE_3D, 0.82, ZONES.entrance.h * SCALE_3D),
+        new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.84, metalness: 0.06, envMapIntensity: 0.2 })
+      );
+      entFloor.position.set(to3DX(ZONES.entrance.w / 2), -0.39, to3DZ(ZONES.entrance.h / 2));
+      entFloor.receiveShadow = true;
+      scene.add(entFloor);
+
+      // Raised concrete curb + 3D Yellow Tactile Warning Strip (Embossed blister-dot CanvasTexture + bumpMap)
+      const tactileTex = makeCanvasTexture(256, 64, (c, w, h) => {
+        c.fillStyle = "#EAB308";
+        c.fillRect(0, 0, w, h);
+        for (let x = 8; x < w; x += 16) {
+          for (let y = 8; y < h; y += 16) {
+            c.fillStyle = "#a16207";
+            c.beginPath();
+            c.arc(x + 1, y + 1, 4.4, 0, Math.PI * 2);
+            c.fill();
+            c.fillStyle = "#facc15";
+            c.beginPath();
+            c.arc(x, y, 3.8, 0, Math.PI * 2);
+            c.fill();
+          }
+        }
+      });
+      tactileTex.wrapS = tactileTex.wrapT = THREE.RepeatWrapping;
+      tactileTex.repeat.set(8, 1);
+
+      const tactileBumpTex = makeCanvasTexture(256, 64, (c, w, h) => {
+        c.fillStyle = "#505050";
+        c.fillRect(0, 0, w, h);
+        for (let x = 8; x < w; x += 16) {
+          for (let y = 8; y < h; y += 16) {
+            const grad = c.createRadialGradient(x, y, 0.5, x, y, 4.8);
+            grad.addColorStop(0, "#ffffff");
+            grad.addColorStop(0.75, "#c0c0c0");
+            grad.addColorStop(1, "#505050");
+            c.fillStyle = grad;
+            c.beginPath();
+            c.arc(x, y, 4.8, 0, Math.PI * 2);
+            c.fill();
+          }
+        }
+      });
+      tactileBumpTex.wrapS = tactileBumpTex.wrapT = THREE.RepeatWrapping;
+      tactileBumpTex.repeat.set(8, 1);
+
+      const ys = ZONES.yellowStrip;
+      const yellowStripMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(ys.w * SCALE_3D, 0.08, (ys.h - 6) * SCALE_3D),
+        new THREE.MeshStandardMaterial({
+          map: tactileTex,
+          bumpMap: tactileBumpTex,
+          bumpScale: 0.09,
+          roughness: 0.62,
+          metalness: 0.06,
+          envMapIntensity: 0.2
+        })
+      );
+      yellowStripMesh.position.set(to3DX(ys.x + ys.w / 2), 0.04, to3DZ(ys.y + (ys.h - 6) / 2));
+      yellowStripMesh.receiveShadow = true;
+      scene.add(yellowStripMesh);
+
+      const whiteCurb = new THREE.Mesh(
+        new THREE.BoxGeometry(ys.w * SCALE_3D, 0.09, 6 * SCALE_3D),
+        new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.85, metalness: 0.02, envMapIntensity: 0.15 })
+      );
+      whiteCurb.position.set(to3DX(ys.x + ys.w / 2), 0.045, to3DZ(ys.y + ys.h - 3));
+      whiteCurb.receiveShadow = true;
+      scene.add(whiteCurb);
+
+      const curbLip = new THREE.Mesh(
+        new THREE.BoxGeometry(ys.w * SCALE_3D, 0.16, 0.28),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.92 })
+      );
+      curbLip.position.set(to3DX(ys.x + ys.w / 2), -0.14, to3DZ(ys.y + ys.h + 1));
+      scene.add(curbLip);
+
+      // Recessed Gravel Ballast Track Bed
+      const ballastTex = makeCanvasTexture(256, 256, (c, w, h) => {
+        c.fillStyle = "#3a3a3c";
+        c.fillRect(0, 0, w, h);
+        for (let i = 0; i < 2000; i++) {
+          c.fillStyle = i % 3 === 0 ? "#2c2c2e" : (i % 3 === 1 ? "#48484a" : "#525255");
+          c.fillRect((i * 41) % w, (i * 79) % h, 2 + (i % 3), 2 + ((i + 1) % 3));
+        }
+      });
+      ballastTex.wrapS = ballastTex.wrapT = THREE.RepeatWrapping;
+      ballastTex.repeat.set(12, 3);
+
+      const ballastBumpTex = makeCanvasTexture(256, 256, (c, w, h) => {
+        c.fillStyle = "#606060";
+        c.fillRect(0, 0, w, h);
+        for (let i = 0; i < 1600; i++) {
+          c.fillStyle = i % 2 === 0 ? "#c8c8c8" : "#2f2f2f";
+          c.fillRect((i * 37) % w, (i * 53) % h, 2 + (i % 4), 2 + ((i + 1) % 3));
+        }
+      });
+      ballastBumpTex.wrapS = ballastBumpTex.wrapT = THREE.RepeatWrapping;
+      ballastBumpTex.repeat.set(12, 3);
+
+      const trackBed = new THREE.Mesh(
+        new THREE.BoxGeometry(1000 * SCALE_3D, 0.6, 180 * SCALE_3D),
+        new THREE.MeshStandardMaterial({
+          map: ballastTex,
+          bumpMap: ballastBumpTex,
+          bumpScale: 0.12,
+          roughness: 0.96,
+          metalness: 0.02,
+          envMapIntensity: 0.15
+        })
+      );
+      trackBed.position.set(0, -1.05, to3DZ(510));
+      trackBed.receiveShadow = true;
+      scene.add(trackBed);
+
+      // Wooden Sleepers & Steel Rails (Track 1 & Track 2)
+      const sleeperMat = new THREE.MeshStandardMaterial({ color: 0x4a352a, roughness: 0.92 });
+      const railMat = new THREE.MeshStandardMaterial({ color: 0xbec5ce, roughness: 0.34, metalness: 0.82 });
+      const oilStainMat = new THREE.MeshBasicMaterial({ color: 0x1c1917, transparent: true, opacity: 0.38 });
+      for (const ty of [ZONES.track1Y + 18, ZONES.track2Y + 18]) {
+        const zCenter = to3DZ(ty);
+        const oilStrip = new THREE.Mesh(new THREE.PlaneGeometry(platW, 1.35), oilStainMat);
+        oilStrip.rotation.x = -Math.PI / 2;
+        oilStrip.position.set(0, -0.73, zCenter);
+        scene.add(oilStrip);
+        for (let rx = 18; rx < 990; rx += 22) {
+          const sleeper = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.14, 2.2), sleeperMat);
+          sleeper.position.set(to3DX(rx), -0.68, zCenter);
+          sleeper.receiveShadow = true;
+          scene.add(sleeper);
+        }
+        const rail1 = new THREE.Mesh(new THREE.BoxGeometry(platW, 0.16, 0.12), railMat);
+        rail1.position.set(0, -0.56, zCenter - 0.72);
+        scene.add(rail1);
+        const rail2 = new THREE.Mesh(new THREE.BoxGeometry(platW, 0.16, 0.12), railMat);
+        rail2.position.set(0, -0.56, zCenter + 0.72);
+        scene.add(rail2);
       }
 
-      const r = SANDBOX_CONFIG.entity_radius_px;
-      const lAmb = getLayer("ambient_traffic");
-      const lAnom = getLayer("anomaly_entities");
+      // 3D Ticket Machines
+      const aoStripMat = new THREE.MeshBasicMaterial({ color: 0x090d16, transparent: true, opacity: 0.42 });
+      const addFloorAO = (x, z, w, d) => {
+        const ao = new THREE.Mesh(new THREE.PlaneGeometry(w, d), aoStripMat);
+        ao.rotation.x = -Math.PI / 2;
+        ao.position.set(x, 0.015, z);
+        scene.add(ao);
+      };
 
-      // Israel Railways Rolling Stock on Track 1 & Track 2
-      for (const tr of simState.trains) {
-        const layerObj = tr.isExpressHazard ? lAnom : lAmb;
-        if (!layerObj || !layerObj.visible) continue;
-        ctx.globalAlpha = layerObj.opacity;
-        drawTrainEntity(ctx, tr);
+      const tmMat = new THREE.MeshStandardMaterial({ color: 0x334e68, roughness: 0.62, metalness: 0.32 });
+      const tmFrameMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.68 });
+      const tmScreenMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.85, roughness: 0.18 });
+      const tmHeaderMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: 0x1d4ed8, emissiveIntensity: 0.35, roughness: 0.38 });
+      for (const ky of [72, 184, 296]) {
+        const tx = to3DX(29);
+        const tz = to3DZ(ky + 26);
+        addFloorAO(tx, tz, 1.85, 2.95);
+
+        const baseTrim = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.12, 2.72), tmFrameMat);
+        baseTrim.position.set(tx, 0.06, tz);
+        scene.add(baseTrim);
+
+        const tm = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.2, 2.6), tmMat);
+        tm.position.set(tx, 1.1, tz);
+        tm.castShadow = true;
+        tm.receiveShadow = true;
+        scene.add(tm);
+
+        const header = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.34, 2.68), tmHeaderMat);
+        header.position.set(tx, 2.32, tz);
+        scene.add(header);
+
+        const scr = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.92, 1.55), tmScreenMat);
+        scr.position.set(to3DX(44), 1.38, tz);
+        scene.add(scr);
       }
 
-      // Human-Shaped Top-Down Entities & Suitcases
+      // Entrance Safety Bollards
+      const bollardMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.42, metalness: 0.75 });
+      const bollardBandMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0x713f12, emissiveIntensity: 0.25, roughness: 0.4 });
+      for (const [bx, bz] of [[156, 56], [156, 366]]) {
+        const bGroup = new THREE.Group();
+        bGroup.position.set(to3DX(bx), 0, to3DZ(bz));
+        addFloorAO(to3DX(bx), to3DZ(bz), 0.48, 0.48);
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.95, 10), bollardMat);
+        post.position.y = 0.475;
+        post.castShadow = true;
+        bGroup.add(post);
+        const band = new THREE.Mesh(new THREE.CylinderGeometry(0.118, 0.118, 0.12, 10), bollardBandMat);
+        band.position.y = 0.76;
+        bGroup.add(band);
+        scene.add(bGroup);
+      }
+
+      // Glass/Steel Turnstile Barriers with Animated Swinging Arms
+      const tsWallMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.35, metalness: 0.6 });
+      const tsGlassMat = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.35, roughness: 0.15, metalness: 0.1 });
+      for (const wb of [{ y: 48, h: 36 }, { y: 128, h: 68 }, { y: 240, h: 68 }, { y: 352, h: 22 }]) {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.4, wb.h * SCALE_3D), tsWallMat);
+        m.position.set(to3DX(190), 0.7, to3DZ(wb.y + wb.h / 2));
+        m.castShadow = true;
+        scene.add(m);
+        const gl = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.9, wb.h * SCALE_3D), tsGlassMat);
+        gl.position.set(to3DX(190), 1.85, to3DZ(wb.y + wb.h / 2));
+        scene.add(gl);
+      }
+
+      threeState.turnstileArms = [];
+      const armMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.3, metalness: 0.7 });
+      for (const ts of ZONES.turnstiles) {
+        const armPivot = new THREE.Group();
+        armPivot.position.set(to3DX(ts.x), 0.95, to3DZ(ts.y + 10));
+        const armLen = (ts.h - 20) * SCALE_3D;
+        const armMesh = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, armLen), armMat);
+        armMesh.position.set(0, 0, armLen / 2);
+        armPivot.add(armMesh);
+        scene.add(armPivot);
+        threeState.turnstileArms.push(armPivot);
+      }
+
+      // Coffee Kiosk Base
+      const kk = ZONES.kiosk;
+      addFloorAO(to3DX(kk.x + kk.w / 2), to3DZ(kk.y + kk.h / 2), kk.w * SCALE_3D + 0.5, kk.h * SCALE_3D + 0.5);
+      const kioskBody = new THREE.Mesh(
+        new THREE.BoxGeometry(kk.w * SCALE_3D, 2.3, kk.h * SCALE_3D),
+        new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5, metalness: 0.25 })
+      );
+      kioskBody.position.set(to3DX(kk.x + kk.w / 2), 1.15, to3DZ(kk.y + kk.h / 2));
+      kioskBody.castShadow = true;
+      kioskBody.receiveShadow = true;
+      scene.add(kioskBody);
+
+      const awning = new THREE.Mesh(
+        new THREE.BoxGeometry(kk.w * SCALE_3D + 0.55, 0.22, kk.h * SCALE_3D + 0.35),
+        new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.45 })
+      );
+      awning.position.set(to3DX(kk.x + kk.w / 2 + 4), 2.45, to3DZ(kk.y + kk.h / 2));
+      awning.castShadow = true;
+      scene.add(awning);
+
+      // Multi-slat Silver Benches
+      const benchMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.32, metalness: 0.78 });
+      const benchFrameMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5, metalness: 0.7 });
+      for (const b of ZONES.benches) {
+        addFloorAO(to3DX(b.x + b.w / 2), to3DZ(b.y + b.h / 2), b.w * SCALE_3D + 0.3, b.h * SCALE_3D + 0.3);
+        const bg = new THREE.Group();
+        bg.position.set(to3DX(b.x + b.w / 2), 0, to3DZ(b.y + b.h / 2));
+        const bw = b.w * SCALE_3D;
+        const bd = b.h * SCALE_3D;
+        for (let si = 0; si < 3; si++) {
+          const sz = -bd * 0.28 + (si / 2) * (bd * 0.58);
+          const slat = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.06, bd * 0.22), benchMat);
+          slat.position.set(0, 0.52, sz);
+          slat.castShadow = true;
+          slat.receiveShadow = true;
+          bg.add(slat);
+        }
+        for (let bi = 0; bi < 2; bi++) {
+          const backSlat = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.16, 0.07), benchMat);
+          backSlat.position.set(0, 0.72 + bi * 0.22, -bd * 0.38);
+          backSlat.rotation.x = -0.14;
+          backSlat.castShadow = true;
+          bg.add(backSlat);
+        }
+        for (let di = 0; di <= 4; di++) {
+          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.52, bd * 0.85), benchFrameMat);
+          leg.position.set(-bw / 2 + (di / 4) * bw, 0.26, 0);
+          leg.castShadow = true;
+          bg.add(leg);
+        }
+        scene.add(bg);
+      }
+
+      // Overhead Station Canopy Pillars, Beams & Hebrew Signage
+      const pillarMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.38, metalness: 0.72 });
+      const beamMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.42, metalness: 0.68 });
+      const backZ = to3DZ(10);
+      const canopyHeight = 4.95;
+      for (const px of [210, 355, 505, 655, 800]) {
+        const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.19, canopyHeight, 10), pillarMat);
+        pillar.position.set(to3DX(px), canopyHeight / 2, backZ);
+        pillar.castShadow = true;
+        scene.add(pillar);
+      }
+      const canopySpanW = (800 - 210) * SCALE_3D;
+      const canopyBeam = new THREE.Mesh(new THREE.BoxGeometry(canopySpanW + 0.6, 0.24, 0.42), beamMat);
+      canopyBeam.position.set(to3DX((210 + 800) / 2), canopyHeight, backZ);
+      canopyBeam.castShadow = true;
+      scene.add(canopyBeam);
+
+      const db = ZONES.departureBoard;
+      const dbTex = makeCanvasTexture(1024, 256, (c, w, h) => {
+        c.fillStyle = "#060911";
+        c.fillRect(0, 0, w, h);
+        c.strokeStyle = "#64748b";
+        c.lineWidth = 10;
+        c.strokeRect(5, 5, w - 10, h - 10);
+        c.fillStyle = "#fbbf24";
+        c.font = "bold 62px monospace";
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        c.fillText("14:18 ת״א מרכז | 14:26 נתב״ג", w / 2, h / 2);
+      });
+      const dbMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(db.w * SCALE_3D, 1.35, 0.45),
+        new THREE.MeshStandardMaterial({ map: dbTex, emissive: 0x332200, emissiveIntensity: 0.55 })
+      );
+      dbMesh.position.set(to3DX(db.x + db.w / 2), 4.1, to3DZ(db.y + db.h / 2));
+      dbMesh.castShadow = true;
+      scene.add(dbMesh);
+
+      const sb = ZONES.stationSignboard;
+      const sbTex = makeCanvasTexture(512, 128, (c, w, h) => {
+        c.fillStyle = "#0f1e54";
+        c.fillRect(0, 0, w, h);
+        c.strokeStyle = "#ffffff";
+        c.lineWidth = 8;
+        c.strokeRect(4, 4, w - 8, h - 8);
+        c.fillStyle = "#ffffff";
+        c.font = "bold 46px sans-serif";
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        c.fillText("תחנת הרצליה | רציף 1", w / 2, h / 2);
+      });
+      const sbMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(sb.w * SCALE_3D, 1.2, 0.35),
+        new THREE.MeshStandardMaterial({ map: sbTex, roughness: 0.35 })
+      );
+      sbMesh.position.set(to3DX(sb.x + sb.w / 2), 3.6, to3DZ(sb.y + sb.h / 2));
+      scene.add(sbMesh);
+
+      // Operations & Control Room (depot)
+      const dep = ZONES.depot;
+      const depW = dep.w * SCALE_3D;
+      const depD = dep.h * SCALE_3D;
+      const depFloorTex = makeCanvasTexture(256, 512, (c, w, h) => {
+        c.fillStyle = "#5c2828";
+        c.fillRect(0, 0, w, h);
+        for (let y = 0; y < h; y += 3) {
+          c.fillStyle = y % 6 === 0 ? "rgba(255,255,255,0.04)" : "rgba(0,0,0,0.06)";
+          c.fillRect(0, y, w, 1);
+        }
+      });
+      const depFloorBumpTex = makeCanvasTexture(256, 512, (c, w, h) => {
+        c.fillStyle = "#808080";
+        c.fillRect(0, 0, w, h);
+        for (let y = 0; y < h; y += 3) {
+          c.fillStyle = y % 6 === 0 ? "#a0a0a0" : "#686868";
+          c.fillRect(0, y, w, 1);
+        }
+      });
+      const depFloor = new THREE.Mesh(
+        new THREE.BoxGeometry(depW, 0.84, depD),
+        new THREE.MeshStandardMaterial({
+          map: depFloorTex,
+          bumpMap: depFloorBumpTex,
+          bumpScale: 0.03,
+          roughness: 0.8,
+          metalness: 0.08
+        })
+      );
+      depFloor.position.set(to3DX(dep.x + dep.w / 2), -0.38, to3DZ(dep.y + dep.h / 2));
+      depFloor.receiveShadow = true;
+      scene.add(depFloor);
+
+      // Translucent red/glass boundary walls & hinged double door
+      const depWallMat = new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.45, metalness: 0.3 });
+      const depGlassMat = new THREE.MeshStandardMaterial({ color: 0xf87171, transparent: true, opacity: 0.28, roughness: 0.15, metalness: 0.1 });
+      const gate = ZONES.depotGate;
+      const buildDepotWallSeg = (segY, segH) => {
+        addFloorAO(to3DX(dep.x), to3DZ(segY + segH / 2), 0.95, segH * SCALE_3D);
+        const base = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.1, segH * SCALE_3D), depWallMat);
+        base.position.set(to3DX(dep.x), 0.55, to3DZ(segY + segH / 2));
+        base.castShadow = true;
+        base.receiveShadow = true;
+        scene.add(base);
+        const glass = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.5, segH * SCALE_3D), depGlassMat);
+        glass.position.set(to3DX(dep.x), 1.85, to3DZ(segY + segH / 2));
+        scene.add(glass);
+      };
+      buildDepotWallSeg(0, gate.y);
+      buildDepotWallSeg(gate.y + gate.h, dep.h - (gate.y + gate.h));
+
+      const doorPivot = new THREE.Group();
+      doorPivot.position.set(to3DX(gate.x), 0, to3DZ(gate.y));
+      const doorMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(0.28, 2.45, gate.h * SCALE_3D),
+        new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4, metalness: 0.65 })
+      );
+      doorMesh.position.set(0, 1.225, (gate.h * SCALE_3D) / 2);
+      doorMesh.castShadow = true;
+      doorPivot.add(doorMesh);
+      scene.add(doorPivot);
+      threeState.depotDoorPivot = doorPivot;
+
+      // Control Cabinet
+      const cab = ZONES.controlCabinet;
+      const cabMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(cab.w * SCALE_3D, 2.2, cab.h * SCALE_3D),
+        new THREE.MeshStandardMaterial({ color: 0x2a3038, roughness: 0.48, metalness: 0.72 })
+      );
+      cabMesh.position.set(to3DX(cab.x + cab.w / 2), 1.1, to3DZ(cab.y + cab.h / 2));
+      cabMesh.castShadow = true;
+      cabMesh.receiveShadow = true;
+      scene.add(cabMesh);
+
+      const cabLed = new THREE.Mesh(
+        new THREE.SphereGeometry(0.16, 10, 10),
+        new THREE.MeshStandardMaterial({ color: 0x4ade80, emissive: 0x4ade80, emissiveIntensity: 1.2 })
+      );
+      cabLed.position.set(to3DX(cab.x + 2), 1.75, to3DZ(cab.y + cab.h / 2));
+      scene.add(cabLed);
+      threeState.cabAlertLed = cabLed;
+
+      // Grounding City Horizon & Retaining Wall
+      const realismGroup = new THREE.Group();
+      realismGroup.name = "station_realism_overlay";
+      scene.fog = new THREE.FogExp2(0x0c1322, 0.012);
+      const cityGround = new THREE.Mesh(
+        new THREE.PlaneGeometry(240, 200),
+        new THREE.MeshStandardMaterial({ color: 0x161e2e, roughness: 0.96, metalness: 0.04, envMapIntensity: 0.1 })
+      );
+      cityGround.rotation.x = -Math.PI / 2;
+      cityGround.position.set(0, -1.42, 0);
+      cityGround.receiveShadow = true;
+      realismGroup.add(cityGround);
+
+      const backWall = new THREE.Mesh(
+        new THREE.BoxGeometry(1000 * SCALE_3D, 1.35, 0.35),
+        new THREE.MeshStandardMaterial({ color: 0x2a3342, roughness: 0.88, metalness: 0.1 })
+      );
+      backWall.position.set(0, 0.675, to3DZ(-4));
+      backWall.castShadow = true;
+      backWall.receiveShadow = true;
+      realismGroup.add(backWall);
+
+      // 5. Upgrade the Blocky Coffee Kiosk (recessed window frame, counter ledge, warm backlight, corner posts)
+      const kFrontX = to3DX(kk.x + kk.w);
+      const kCenterZ = to3DZ(kk.y + kk.h / 2);
+      const kDepth = kk.h * SCALE_3D;
+      const kWidth = kk.w * SCALE_3D;
+      const kPostMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.45, metalness: 0.72 });
+
+      // Thin vertical corner posts
+      for (const pxOff of [-kWidth / 2, kWidth / 2]) {
+        for (const pzOff of [-kDepth / 2, kDepth / 2]) {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.48, 0.12), kPostMat);
+          post.position.set(to3DX(kk.x + kk.w / 2) + pxOff, 1.24, kCenterZ + pzOff);
+          realismGroup.add(post);
+        }
+      }
+
+      // Recessed dark window frame facing the platform
+      const winFrame = new THREE.Mesh(
+        new THREE.BoxGeometry(0.18, 1.15, kDepth - 0.35),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5, metalness: 0.6 })
+      );
+      winFrame.position.set(kFrontX + 0.04, 1.48, kCenterZ);
+      realismGroup.add(winFrame);
+
+      // Warm interior backlight strip inside the kiosk window
+      const warmStrip = new THREE.Mesh(
+        new THREE.BoxGeometry(0.14, 0.12, kDepth - 0.62),
+        new THREE.MeshStandardMaterial({
+          color: 0xfef3c7,
+          emissive: 0xf59e0b,
+          emissiveIntensity: 1.45,
+          roughness: 0.2
+        })
+      );
+      warmStrip.position.set(kFrontX + 0.12, 1.92, kCenterZ);
+      realismGroup.add(warmStrip);
+
+      // Protruding serving counter ledge
+      const counterLedge = new THREE.Mesh(
+        new THREE.BoxGeometry(0.55, 0.1, kDepth - 0.16),
+        new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.35, metalness: 0.65 })
+      );
+      counterLedge.position.set(kFrontX + 0.24, 0.94, kCenterZ);
+      counterLedge.castShadow = true;
+      counterLedge.receiveShadow = true;
+      realismGroup.add(counterLedge);
+
+      // 6. Upgrade the Blocky Control Cabinet inside Operations Room (depot)
+      const cabX = to3DX(cab.x + cab.w / 2);
+      const cabZ = to3DZ(cab.y + cab.h / 2);
+      const cabFrontX = to3DX(cab.x);
+      scene.traverse((obj) => {
+        if (!obj.isMesh || !obj.material) return;
+        if (Math.abs(obj.position.x - cabX) < 0.08 && Math.abs(obj.position.z - cabZ) < 0.08 && Math.abs(obj.position.y - 1.1) < 0.1) {
+          obj.material.color.set("#2a3038");
+          obj.material.roughness = 0.48;
+          obj.material.metalness = 0.72;
+          obj.material.needsUpdate = true;
+        }
+      });
+
+      // Recessed front door seam & ventilation louvers
+      const seamMat = new THREE.MeshStandardMaterial({ color: 0x0b0f17, roughness: 0.8 });
+      const doorSeam = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.92, 0.05), seamMat);
+      doorSeam.position.set(cabFrontX - 0.02, 1.1, cabZ);
+      realismGroup.add(doorSeam);
+
+      for (let li = 0; li < 4; li++) {
+        const louver = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.72), seamMat);
+        louver.position.set(cabFrontX - 0.02, 0.46 + li * 0.12, cabZ - 0.42);
+        realismGroup.add(louver);
+      }
+
+      // 3 small glowing status LEDs (green / amber / red)
+      const ledSpecs = [
+        { zOff: -0.32, color: 0x22c55e },
+        { zOff: 0.0, color: 0xf59e0b },
+        { zOff: 0.32, color: 0xef4444 }
+      ];
+      for (const ls of ledSpecs) {
+        const led = new THREE.Mesh(
+          new THREE.SphereGeometry(0.065, 8, 8),
+          new THREE.MeshStandardMaterial({ color: ls.color, emissive: ls.color, emissiveIntensity: 1.5 })
+        );
+        led.position.set(cabFrontX - 0.05, 1.88, cabZ + ls.zOff);
+        realismGroup.add(led);
+      }
+
+      // 7. Upgrade the Entrance Hall Floor (apply tiled concrete texture) & Ticket Machines
+      const entFloorTargetX = to3DX(ZONES.entrance.w / 2);
+      const entFloorTex = platformTex.clone();
+      entFloorTex.needsUpdate = true;
+      entFloorTex.repeat.set(2.5, 3);
+      if (threeState.renderer) {
+        entFloorTex.anisotropy = threeState.renderer.capabilities.getMaxAnisotropy();
+      }
+      scene.traverse((obj) => {
+        if (!obj.isMesh || !obj.material) return;
+        if (Math.abs(obj.position.y - (-0.39)) < 0.02 && Math.abs(obj.position.x - entFloorTargetX) < 0.1) {
+          obj.material.map = entFloorTex;
+          obj.material.bumpMap = platformBumpTex;
+          obj.material.bumpScale = 0.04;
+          obj.material.color.setHex(0xffffff);
+          obj.material.roughness = 0.88;
+          obj.material.metalness = 0.05;
+          obj.material.envMapIntensity = 0.15;
+          obj.material.needsUpdate = true;
+          obj.receiveShadow = true;
+        }
+      });
+
+      // Ticket machines: darker outer screen bezel, card reader slot, and recessed ticket-pickup tray
+      const bezelMat = new THREE.MeshStandardMaterial({ color: 0x0b0f17, roughness: 0.45, metalness: 0.72 });
+      const readerMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.8 });
+      for (const ky of [72, 184, 296]) {
+        const tz = to3DZ(ky + 26);
+        const frontX = to3DX(44);
+
+        const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.08, 1.72), bezelMat);
+        bezel.position.set(frontX - 0.02, 1.38, tz);
+        realismGroup.add(bezel);
+
+        const cardReader = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.22, 0.34), readerMat);
+        cardReader.position.set(frontX + 0.03, 0.78, to3DZ(ky + 36));
+        realismGroup.add(cardReader);
+
+        const pickupTray = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.26, 0.85), bezelMat);
+        pickupTray.position.set(frontX + 0.01, 0.34, tz);
+        realismGroup.add(pickupTray);
+      }
+
+      scene.add(realismGroup);
+      threeState.initialized = true;
+      try { applyStationRealismUpgrade(); } catch (err) { console.error("Realism upgrade error:", err); }
+    }
+
+    function applyStationRealismUpgrade() {
+      const scene = threeState.scene;
+      if (!scene || typeof THREE === "undefined") return;
+
+      const upgradeGroup = new THREE.Group();
+      upgradeGroup.name = "station_realism_upgrade";
+
+      // 1. Slightly lower ambient/hemisphere light intensity & subtle dark horizon fog
+      scene.traverse((obj) => {
+        if (obj.isHemisphereLight || obj.isAmbientLight) {
+          obj.intensity = Math.min(obj.intensity, 0.30);
+        }
+      });
+      scene.fog = new THREE.FogExp2(0x0c1322, 0.011);
+
+      // 2. Wide dark ground plane beneath/behind station + low back retaining wall & low-poly trees
+      const wideGround = new THREE.Mesh(
+        new THREE.PlaneGeometry(320, 260),
+        new THREE.MeshStandardMaterial({ color: 0x101724, roughness: 0.96, metalness: 0.04 })
+      );
+      wideGround.rotation.x = -Math.PI / 2;
+      wideGround.position.set(0, -1.48, -10);
+      wideGround.receiveShadow = true;
+      upgradeGroup.add(wideGround);
+
+      const lowWall = new THREE.Mesh(
+        new THREE.BoxGeometry(1000 * SCALE_3D, 1.1, 0.36),
+        new THREE.MeshStandardMaterial({ color: 0x263140, roughness: 0.88, metalness: 0.1 })
+      );
+      lowWall.position.set(0, 0.55, to3DZ(-12));
+      lowWall.castShadow = true;
+      lowWall.receiveShadow = true;
+      upgradeGroup.add(lowWall);
+
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3525, roughness: 0.92 });
+      const foliageMat = new THREE.MeshStandardMaterial({ color: 0x1f3a2e, roughness: 0.86 });
+      for (const tx of [-20, -12, -4, 5, 13, 21]) {
+        const treeG = new THREE.Group();
+        treeG.position.set(tx, -1.45, to3DZ(-65));
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 1.8, 7), trunkMat);
+        trunk.position.y = 0.9;
+        trunk.castShadow = true;
+        treeG.add(trunk);
+        const crown = new THREE.Mesh(new THREE.ConeGeometry(1.15, 2.8, 7), foliageMat);
+        crown.position.y = 2.6;
+        crown.castShadow = true;
+        treeG.add(crown);
+        upgradeGroup.add(treeG);
+      }
+
+      // 3. Orange safety cones & small hazard-stripe floor patch inside Operations Room (ZONES.depot)
+      const coneMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.45 });
+      const coneBaseMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
+      const coneBandMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 });
+      for (const [cx, cy] of [[865, 145], [888, 225], [905, 128]]) {
+        const coneG = new THREE.Group();
+        coneG.position.set(to3DX(cx), 0, to3DZ(cy));
+        const base = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.06, 0.42), coneBaseMat);
+        base.position.y = 0.03;
+        coneG.add(base);
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.56, 10), coneMat);
+        cone.position.y = 0.31;
+        cone.castShadow = true;
+        coneG.add(cone);
+        const band = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.12, 0.1, 10), coneBandMat);
+        band.position.y = 0.34;
+        coneG.add(band);
+        upgradeGroup.add(coneG);
+      }
+
+      const hazardTex = makeCanvasTexture(128, 64, (c, w, h) => {
+        c.fillStyle = "#eab308";
+        c.fillRect(0, 0, w, h);
+        c.fillStyle = "#111827";
+        for (let x = -64; x < w + 64; x += 24) {
+          c.beginPath();
+          c.moveTo(x, 0);
+          c.lineTo(x + 12, 0);
+          c.lineTo(x - 10, h);
+          c.lineTo(x - 22, h);
+          c.closePath();
+          c.fill();
+        }
+      });
+      const cab = ZONES.controlCabinet;
+      const hazardPatch = new THREE.Mesh(
+        new THREE.PlaneGeometry(cab.w * SCALE_3D + 0.9, cab.h * SCALE_3D + 0.9),
+        new THREE.MeshStandardMaterial({ map: hazardTex, roughness: 0.84 })
+      );
+      hazardPatch.rotation.x = -Math.PI / 2;
+      hazardPatch.position.set(to3DX(cab.x + cab.w / 2), 0.05, to3DZ(cab.y + cab.h / 2));
+      hazardPatch.receiveShadow = true;
+      upgradeGroup.add(hazardPatch);
+
+      // 4. Two dark trash bins next to benches & two small warm PointLight pools
+      const binMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.62, metalness: 0.45 });
+      const binRimMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.35, metalness: 0.72 });
+      for (const [bx, by] of [[300, 140], [670, 140]]) {
+        const binG = new THREE.Group();
+        binG.position.set(to3DX(bx), 0, to3DZ(by));
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.21, 0.84, 12), binMat);
+        body.position.y = 0.42;
+        body.castShadow = true;
+        body.receiveShadow = true;
+        binG.add(body);
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.035, 8, 16), binRimMat);
+        rim.rotation.x = Math.PI / 2;
+        rim.position.y = 0.84;
+        binG.add(rim);
+        upgradeGroup.add(binG);
+      }
+
+      const kioskLight = new THREE.PointLight(0xfef3c7, 0.55, 11);
+      kioskLight.position.set(to3DX(ZONES.kiosk.x + ZONES.kiosk.w + 18), 2.8, to3DZ(ZONES.kiosk.y + ZONES.kiosk.h / 2));
+      upgradeGroup.add(kioskLight);
+
+      const signLight = new THREE.PointLight(0xfde68a, 0.5, 14);
+      signLight.position.set(to3DX(ZONES.departureBoard.x + ZONES.departureBoard.w / 2), 4.6, to3DZ(ZONES.departureBoard.y + ZONES.departureBoard.h + 16));
+      upgradeGroup.add(signLight);
+
+      scene.add(upgradeGroup);
+    }
+
+    function createRollingSuitcaseMesh(colorHex = "#9333EA", handleAngled = true) {
+      const group = new THREE.Group();
+      const shellMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(colorHex), roughness: 0.35, metalness: 0.18 });
+      const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.2, metalness: 0.9 });
+      const blackMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.65, metalness: 0.2 });
+
+      // Hard-shell body + center metallic zipper ridge
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.64, 0.28), shellMat);
+      body.position.y = 0.38;
+      body.castShadow = true;
+      body.receiveShadow = true;
+      group.add(body);
+
+      const zipper = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.66, 0.03), chromeMat);
+      zipper.position.y = 0.38;
+      group.add(zipper);
+
+      // 4 black caster wheels resting on the floor
+      const wheelGeo = new THREE.CylinderGeometry(0.055, 0.055, 0.04, 10);
+      wheelGeo.rotateX(Math.PI / 2);
+      for (const wx of [-0.16, 0.16]) {
+        for (const wz of [-0.09, 0.09]) {
+          const wh = new THREE.Mesh(wheelGeo, blackMat);
+          wh.position.set(wx, 0.055, wz);
+          group.add(wh);
+        }
+      }
+
+      // Telescopic metallic pull-handle (2 chrome rods + black grip bar)
+      const handlePivot = new THREE.Group();
+      handlePivot.position.set(0, 0.72, 0);
+      const rodH = 0.42;
+      const rodL = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, rodH, 8), chromeMat);
+      rodL.position.set(-0.09, rodH / 2, 0);
+      const rodR = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, rodH, 8), chromeMat);
+      rodR.position.set(0.09, rodH / 2, 0);
+      const grip = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.045, 0.045), blackMat);
+      grip.position.set(0, rodH + 0.02, 0);
+      handlePivot.add(rodL, rodR, grip);
+      handlePivot.rotation.x = handleAngled ? -0.35 : 0;
+      group.add(handlePivot);
+
+      group.userData.handlePivot = handlePivot;
+      return group;
+    }
+
+    function createHumanoidMesh(ent) {
+      const group = new THREE.Group();
+      const s = ent.radiusScale || 1.0;
+
+      if (ent.kind === "abandoned_bag") {
+        const bagGroup = createRollingSuitcaseMesh("#9333EA", false);
+        bagGroup.scale.set(1.12, 1.12, 1.12);
+        group.add(bagGroup);
+
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(0.56, 0.74, 24),
+          new THREE.MeshBasicMaterial({ color: 0x7e22ce, side: THREE.DoubleSide, transparent: true, opacity: 0.65 })
+        );
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = 0.04;
+        group.add(ring);
+        group.userData = { entityId: ent.id, pulseRing: ring };
+        return group;
+      }
+
+      const isStaff = ent.kind === "staff";
+      const skinTones = [0xf1c27d, 0xe0ac69, 0xffdbac, 0xc68642];
+      const skinColor = skinTones[(ent.idNumeric || 0) % skinTones.length];
+      const skinMat = new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.58 });
+      const hairTones = [0x1e1b18, 0x3b2f2f, 0x4a3728, 0x64748b];
+      const hairColor = hairTones[(ent.idNumeric || 0) % hairTones.length];
+      const hairMat = new THREE.MeshStandardMaterial({ color: hairColor, roughness: 0.85 });
+
+      const torsoColor = isStaff ? 0x0f172a : new THREE.Color(ent.coatColor || "#3B82F6").multiplyScalar(0.76);
+      const torsoMat = new THREE.MeshStandardMaterial({ color: torsoColor, roughness: 0.85, metalness: 0.04, envMapIntensity: 0.2 });
+      const pantsMat = new THREE.MeshStandardMaterial({ color: isStaff ? 0x0f172a : 0x1e293b, roughness: 0.88, envMapIntensity: 0.2 });
+      const shoeMat = new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.7 });
+
+      // Contact shadow disc
+      const shadowDisc = new THREE.Mesh(
+        new THREE.CircleGeometry(0.46 * s, 18),
+        new THREE.MeshBasicMaterial({ color: 0x020617, transparent: true, opacity: 0.36 })
+      );
+      shadowDisc.rotation.x = -Math.PI / 2;
+      shadowDisc.position.y = 0.02;
+      group.add(shadowDisc);
+
+      // Articulated Legs & Feet pivoted at hips (y = 0.68 * s)
+      const makeLeg = (zOffset) => {
+        const legPivot = new THREE.Group();
+        legPivot.position.set(0, 0.68 * s, zOffset * s);
+        const legMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.11 * s, 0.085 * s, 0.64 * s, 10), pantsMat);
+        legMesh.position.y = -0.32 * s;
+        legMesh.castShadow = true;
+        legPivot.add(legMesh);
+
+        const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.22 * s, 0.09 * s, 0.14 * s), shoeMat);
+        shoe.position.set(0.05 * s, -0.64 * s, 0);
+        shoe.castShadow = true;
+        legPivot.add(shoe);
+        return legPivot;
+      };
+      const leftLeg = makeLeg(-0.14);
+      const rightLeg = makeLeg(0.14);
+      group.add(leftLeg, rightLeg);
+
+      // Upper Body / Torso Pivot (allows natural bobbing, lean & look-back)
+      const upperBody = new THREE.Group();
+      upperBody.position.set(0, 0.68 * s, 0);
+      group.add(upperBody);
+
+      // Slightly tapered jacket torso
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.27 * s, 0.23 * s, 0.68 * s, 12), torsoMat);
+      torso.position.y = 0.34 * s;
+      torso.castShadow = true;
+      upperBody.add(torso);
+
+      // Natural shoulder bridge
+      const shoulders = new THREE.Mesh(new THREE.BoxGeometry(0.28 * s, 0.16 * s, 0.58 * s), torsoMat);
+      shoulders.position.y = 0.60 * s;
+      shoulders.castShadow = true;
+      upperBody.add(shoulders);
+
+      // Staff fluorescent yellow/amber reflective vest with silver-white stripes
+      if (isStaff) {
+        const vestMat = new THREE.MeshStandardMaterial({
+          color: 0xfacc15,
+          emissive: 0xf59e0b,
+          emissiveIntensity: 0.42,
+          roughness: 0.45
+        });
+        const vest = new THREE.Mesh(new THREE.CylinderGeometry(0.29 * s, 0.255 * s, 0.52 * s, 12), vestMat);
+        vest.position.y = 0.36 * s;
+        upperBody.add(vest);
+
+        const stripeMat = new THREE.MeshStandardMaterial({
+          color: 0xf8fafc,
+          emissive: 0xe2e8f0,
+          emissiveIntensity: 0.25,
+          roughness: 0.2,
+          metalness: 0.8
+        });
+        const sLow = new THREE.Mesh(new THREE.CylinderGeometry(0.298 * s, 0.298 * s, 0.055 * s, 12), stripeMat);
+        sLow.position.y = 0.26 * s;
+        const sHigh = new THREE.Mesh(new THREE.CylinderGeometry(0.298 * s, 0.298 * s, 0.055 * s, 12), stripeMat);
+        sHigh.position.y = 0.46 * s;
+        upperBody.add(sLow, sHigh);
+      }
+
+      // Articulated Arms & Hands pivoted at shoulders
+      const makeArm = (zOffset) => {
+        const armPivot = new THREE.Group();
+        armPivot.position.set(0, 0.59 * s, zOffset * s);
+        const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.085 * s, 0.072 * s, 0.54 * s, 8), torsoMat);
+        sleeve.position.y = -0.27 * s;
+        sleeve.castShadow = true;
+        armPivot.add(sleeve);
+
+        const hand = new THREE.Mesh(new THREE.SphereGeometry(0.068 * s, 8, 8), skinMat);
+        hand.position.y = -0.56 * s;
+        armPivot.add(hand);
+        return armPivot;
+      };
+      const leftArm = makeArm(-0.34);
+      const rightArm = makeArm(0.34);
+      upperBody.add(leftArm, rightArm);
+
+      // Head Group (allows independent look-back rotation)
+      const headGroup = new THREE.Group();
+      headGroup.position.set(0, 0.84 * s, 0);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.22 * s, 14, 14), skinMat);
+      head.scale.set(1.0, 1.08, 0.96);
+      head.castShadow = true;
+      headGroup.add(head);
+
+      if (isStaff) {
+        // Distinct peaked cyan-white security cap
+        const capCrown = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.23 * s, 0.225 * s, 0.14 * s, 14),
+          new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.35 })
+        );
+        capCrown.position.y = 0.14 * s;
+        const capBrim = new THREE.Mesh(
+          new THREE.BoxGeometry(0.22 * s, 0.03 * s, 0.32 * s),
+          new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 })
+        );
+        capBrim.position.set(0.16 * s, 0.08 * s, 0);
+        headGroup.add(capCrown, capBrim);
+      } else {
+        // Subtle hair cap mesh for citizens
+        const hairCap = new THREE.Mesh(
+          new THREE.SphereGeometry(0.228 * s, 12, 12, 0, Math.PI * 2, 0, Math.PI * 0.56),
+          hairMat
+        );
+        hairCap.position.y = 0.04 * s;
+        headGroup.add(hairCap);
+      }
+      upperBody.add(headGroup);
+
+      // Detailed 3D Rolling Suitcase attached beside luggage travelers
+      let suitcaseMesh = null;
+      if (ent.kind === "luggage") {
+        suitcaseMesh = createRollingSuitcaseMesh(ent.coatColor || "#A78BFA", true);
+        suitcaseMesh.position.set(-0.48 * s, 0, 0.44 * s);
+        suitcaseMesh.rotation.y = Math.PI / 2;
+        group.add(suitcaseMesh);
+      }
+
+      group.userData = {
+        entityId: ent.id,
+        suitcaseMesh,
+        upperBody,
+        headGroup,
+        leftLeg,
+        rightLeg,
+        leftArm,
+        rightArm,
+        scale: s
+      };
+
+      // Recursively tag every child mesh so 3D raycasting hits anywhere on the body
+      if (ent.kind !== "staff") {
+        group.traverse((obj) => {
+          obj.userData.entityId = ent.id;
+        });
+      }
+      return group;
+    }
+
+    function createTrainMesh(tr) {
+      const group = new THREE.Group();
+      const totalW = tr.w * SCALE_3D;
+      const totalD = tr.h * SCALE_3D;
+      const locoW = 68 * SCALE_3D;
+      const coachW = totalW - locoW - 0.3;
+
+      const darkSteelMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.72 });
+      const wheelMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35, metalness: 0.85 });
+
+      // Bogies & Steel Wheels underneath coach and locomotive
+      const wheelGeo = new THREE.CylinderGeometry(0.26, 0.26, 0.14, 12);
+      wheelGeo.rotateX(Math.PI / 2);
+      const bogiePositions = [-totalW * 0.36, -totalW * 0.08, totalW * 0.24, totalW * 0.40];
+      for (const bx of bogiePositions) {
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.22, totalD * 0.78), darkSteelMat);
+        frame.position.set(bx, -0.32, 0);
+        group.add(frame);
+        for (const wxOff of [-0.52, 0.52]) {
+          for (const wzOff of [-totalD * 0.41, totalD * 0.41]) {
+            const wh = new THREE.Mesh(wheelGeo, wheelMat);
+            wh.position.set(bx + wxOff, -0.38, wzOff);
+            group.add(wh);
+          }
+        }
+      }
+
+      const coach = new THREE.Mesh(
+        new THREE.BoxGeometry(coachW, 1.85, totalD),
+        new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35, metalness: 0.35 })
+      );
+      coach.position.set(-totalW / 2 + coachW / 2, 0.72, 0);
+      coach.castShadow = true;
+      coach.receiveShadow = true;
+      group.add(coach);
+
+      const stripe = new THREE.Mesh(
+        new THREE.BoxGeometry(coachW + 0.02, 0.32, totalD + 0.04),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 })
+      );
+      stripe.position.set(-totalW / 2 + coachW / 2, 0.72, 0);
+      group.add(stripe);
+
+      // Soft warm-white interior illuminated passenger windows
+      const winMat = new THREE.MeshStandardMaterial({
+        color: 0xfef3c7,
+        emissive: 0xfde68a,
+        emissiveIntensity: 0.55,
+        roughness: 0.15,
+        metalness: 0.25
+      });
+      for (let wx = -totalW / 2 + 0.9; wx < -totalW / 2 + coachW - 0.8; wx += 1.45) {
+        const winL = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.55, 0.06), winMat);
+        winL.position.set(wx, 1.05, totalD / 2 + 0.01);
+        const winR = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.55, 0.06), winMat);
+        winR.position.set(wx, 1.05, -totalD / 2 - 0.01);
+        group.add(winL, winR);
+      }
+
+      // Locomotive Cab
+      const loco = new THREE.Mesh(
+        new THREE.BoxGeometry(locoW, 1.9, totalD),
+        new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.35, metalness: 0.45 })
+      );
+      loco.position.set(totalW / 2 - locoW / 2, 0.75, 0);
+      loco.castShadow = true;
+      group.add(loco);
+
+      const cabGlass = new THREE.Mesh(
+        new THREE.BoxGeometry(0.9, 0.72, totalD * 0.85),
+        new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.15, metalness: 0.6 })
+      );
+      cabGlass.position.set(totalW / 2 - 0.45, 1.22, 0);
+      group.add(cabGlass);
+
+      // Overhead Pantograph Detail on Locomotive Roof
+      const pantoGroup = new THREE.Group();
+      pantoGroup.position.set(totalW / 2 - locoW / 2, 1.72, 0);
+      const pArm1 = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.06, 0.06), darkSteelMat);
+      pArm1.position.set(-0.25, 0.25, 0);
+      pArm1.rotation.z = 0.48;
+      const pArm2 = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.06, 0.06), darkSteelMat);
+      pArm2.position.set(0.25, 0.25, 0);
+      pArm2.rotation.z = -0.48;
+      const pBar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, totalD * 0.85), darkSteelMat);
+      pBar.position.set(0, 0.52, 0);
+      pantoGroup.add(pArm1, pArm2, pBar);
+      group.add(pantoGroup);
+
+      // Headlight Cone
+      const cone = new THREE.Mesh(
+        new THREE.ConeGeometry(1.4, 6.5, 16, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0xfef9c3, transparent: true, opacity: 0.18, side: THREE.DoubleSide })
+      );
+      cone.rotation.z = Math.PI / 2;
+      cone.position.set(totalW / 2 + 3.2, 0.62, 0);
+      group.add(cone);
+
+      return group;
+    }
+
+    function renderStationCanvas() {
+      if (!threeState.initialized) initThreeScene();
+      if (!threeState.renderer || !threeState.scene || !threeState.camera) return;
+
+      // Smooth CCTV camera lerp transition
+      if (threeState.camTargetPos && threeState.camTargetLookAt && threeState.camCurrentLookAt) {
+        threeState.camera.position.lerp(threeState.camTargetPos, 0.12);
+        threeState.camCurrentLookAt.lerp(threeState.camTargetLookAt, 0.12);
+        threeState.camera.lookAt(threeState.camCurrentLookAt);
+      }
+
+      const now = performance.now();
+
+      // Animate turnstiles
+      ZONES.turnstiles.forEach((ts, idx) => {
+        const arm = threeState.turnstileArms[idx];
+        if (arm) {
+          arm.rotation.y = (ts.swing || 0) * (Math.PI / 2.2);
+        }
+      });
+
+      // Animate Operations Room hinged double door & beacon
+      const gateOpen = simState.depotGateUnlatched;
+      if (threeState.depotDoorPivot) {
+        const targetRot = gateOpen ? -1.25 : 0;
+        threeState.depotDoorPivot.rotation.y += (targetRot - threeState.depotDoorPivot.rotation.y) * 0.14;
+      }
+      if (threeState.depotBeaconMesh && threeState.depotBeaconLight) {
+        const pulse = 0.7 + 0.3 * Math.sin(now * 0.015);
+        const col = gateOpen ? 0x10b981 : 0xef4444;
+        threeState.depotBeaconMesh.material.color.setHex(col);
+        threeState.depotBeaconMesh.material.emissive.setHex(col);
+        threeState.depotBeaconMesh.material.emissiveIntensity = 1.2 * pulse;
+        threeState.depotBeaconLight.color.setHex(col);
+        threeState.depotBeaconLight.intensity = gateOpen ? 1.15 * pulse : 0.75;
+      }
+
+      // Control cabinet blinking LED during depot_intrusion
+      if (threeState.cabAlertLed) {
+        const isTamper = simState.activeTrial?.spec?.scenario_type === "depot_intrusion";
+        if (isTamper) {
+          const blink = Math.floor(now / 110) % 2 === 0;
+          threeState.cabAlertLed.material.color.setHex(blink ? 0xef4444 : 0xfef08a);
+          threeState.cabAlertLed.material.emissive.setHex(blink ? 0xef4444 : 0xfef08a);
+        } else {
+          threeState.cabAlertLed.material.color.setHex(0x4ade80);
+          threeState.cabAlertLed.material.emissive.setHex(0x4ade80);
+        }
+      }
+
+      // Track 1 signal light
+      const dockedTrain = simState.trains.find(t => t.trackNumber === 1 && t.isStopping && t.state === "dwelling");
+      if (threeState.track1SignalRed && threeState.track1SignalGreen) {
+        threeState.track1SignalRed.material.emissiveIntensity = dockedTrain ? 0.05 : 1.3;
+        threeState.track1SignalGreen.material.emissiveIntensity = dockedTrain ? 1.3 : 0.05;
+      }
+
+      // Sync 3D Entities with Articulated Limb & Posture Animations
+      const aliveIds = new Set();
       for (const ent of simState.entities) {
         if (ent.spawnDelayMs && simState.activeTrial && simState.activeTrial.elapsedMs < ent.spawnDelayMs) {
           continue;
         }
-        const layerObj = ent.isAnomaly ? lAnom : lAmb;
-        if (!layerObj || !layerObj.visible) continue;
-        ctx.globalAlpha = layerObj.opacity;
-        drawHumanTopDownEntity(ctx, ent, r);
-      }
-
-      // Active Security Escort Resolution
-      for (const esc of simState.escorts) {
-        ctx.save();
-        ctx.globalAlpha = Math.max(0.2, 1 - esc.elapsedMs / esc.durationMs);
-        drawHumanFigureGeometry(ctx, esc.x, esc.y, r, 0, "#0F172A", "#ffffff", false, true);
-        drawHumanFigureGeometry(ctx, esc.subX, esc.subY, r, 0, esc.coatColor || "#60A5FA", "#1e293b", false, false);
-        ctx.font = "bold 11px sans-serif";
-        ctx.fillStyle = "#064e3b";
-        ctx.textAlign = "center";
-        ctx.fillText("צוות אבטחה מלווה", esc.x, esc.y - 18);
-        ctx.restore();
-      }
-
-      // Layer 5: Non-Verbal 2-Stage Progressive Tracking Pin (Stage 1 Yellow #FACC15 -> Stage 2 Red #EF4444)
-      const lLinks = getLayer("selection_links");
-      const pinned = getPinnedEntity();
-      if (lLinks && lLinks.visible && pinned && simState.pinStage > 0) {
-        ctx.globalAlpha = lLinks.opacity;
-        const isConfirmedRed = simState.pinStage === 2;
-        const pinColor = isConfirmedRed
-          ? SANDBOX_CONFIG.color_confirmed_pin
-          : SANDBOX_CONFIG.color_selection_link;
-        const pulse = 1 + Math.sin(performance.now() * (isConfirmedRed ? 0.014 : 0.008)) * (isConfirmedRed ? 0.16 : 0.11);
-        const pinR = (r + (isConfirmedRed ? 10 : 8)) * pulse;
-
-        ctx.save();
-        if (isConfirmedRed) {
-          ctx.fillStyle = hexToRgba(pinColor, 0.18);
-          ctx.beginPath();
-          ctx.arc(pinned.x, pinned.y, pinR + 4, 0, Math.PI * 2);
-          ctx.fill();
+        aliveIds.add(ent.id);
+        let mesh = threeState.entityMeshes.get(ent.id);
+        if (!mesh) {
+          mesh = createHumanoidMesh(ent);
+          threeState.scene.add(mesh);
+          threeState.entityMeshes.set(ent.id, mesh);
         }
 
-        ctx.strokeStyle = pinColor;
-        ctx.lineWidth = isConfirmedRed ? 3.5 : 2.8;
-        ctx.beginPath();
-        ctx.arc(pinned.x, pinned.y, pinR, 0, Math.PI * 2);
-        ctx.stroke();
+        const wx = to3DX(ent.x);
+        const wz = to3DZ(ent.y);
+        const speed = Math.hypot(ent.vx || 0, ent.vy || 0);
+        const isSeated = ent.state === "seated";
+        const u = mesh.userData;
 
-        const tick = isConfirmedRed ? 7 : 5;
-        ctx.beginPath();
-        ctx.moveTo(pinned.x - pinR - tick, pinned.y); ctx.lineTo(pinned.x - pinR + 2, pinned.y);
-        ctx.moveTo(pinned.x + pinR - 2, pinned.y); ctx.lineTo(pinned.x + pinR + tick, pinned.y);
-        ctx.moveTo(pinned.x, pinned.y - pinR - tick); ctx.lineTo(pinned.x, pinned.y - pinR + 2);
-        ctx.moveTo(pinned.x, pinned.y + pinR - 2); ctx.lineTo(pinned.x, pinned.y + pinR + tick);
-        ctx.stroke();
+        if (ent.kind !== "abandoned_bag") {
+          const ang = ent.angle !== undefined ? ent.angle : (ent.heading || 0);
+          mesh.rotation.y = -ang;
 
-        // Crisp Floating Warning Triangle Badge directly above pinned subject
-        const triBaseY = pinned.y - pinR - 14;
-        const triH = 16;
-        const triHalfW = 10;
-        ctx.fillStyle = pinColor;
-        ctx.strokeStyle = "#0f172a";
-        ctx.lineWidth = 1.6;
-        ctx.lineJoin = "round";
-        ctx.beginPath();
-        ctx.moveTo(pinned.x, triBaseY - triH);
-        ctx.lineTo(pinned.x - triHalfW, triBaseY);
-        ctx.lineTo(pinned.x + triHalfW, triBaseY);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
+          if (isSeated) {
+            mesh.position.set(wx, -0.14, wz);
+            if (u.leftLeg && u.rightLeg) {
+              u.leftLeg.rotation.z = Math.PI / 2;
+              u.rightLeg.rotation.z = Math.PI / 2;
+            }
+            if (u.leftArm && u.rightArm) {
+              u.leftArm.rotation.z = 0.25;
+              u.rightArm.rotation.z = 0.25;
+            }
+            if (u.upperBody) u.upperBody.position.y = 0.68 * (u.scale || 1.0);
+          } else if (speed > 0.005) {
+            const strideFreq = 0.011 + Math.min(0.012, speed * 0.16);
+            const phase = now * strideFreq + (ent.idNumeric || 0) * 1.7;
+            const swingAmp = Math.min(0.62, speed * 11.5);
+            const bob = Math.abs(Math.sin(phase)) * 0.08;
+            mesh.position.set(wx, bob, wz);
 
-        ctx.fillStyle = isConfirmedRed ? "#FFFFFF" : "#0F172A";
-        ctx.font = "bold 11px sans-serif";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText("!", pinned.x, triBaseY - 5.5);
-        ctx.restore();
-      }
-
-      // Layer 7: Live Dwell Heatmap Overlay (<= 1 Hz refresh)
-      const lHeat = getLayer("heatmap_overlay");
-      if (lHeat && lHeat.visible) {
-        const nowTs = performance.now();
-        if (nowTs - staticLayerCache.lastLiveHeatmapRenderTs >= 1000) {
-          staticLayerCache.lastLiveHeatmapRenderTs = nowTs;
-          staticLayerCache.liveHeatmapCanvas.width = MAP_W;
-          staticLayerCache.liveHeatmapCanvas.height = MAP_H;
-          renderHeatmapToCanvas(staticLayerCache.liveHeatmapCanvas, {
-            underlay: false,
-            radiusPx: SANDBOX_CONFIG.heatmap_radius_px,
-            opacity: 1.0,
-            mode: "dwell",
-            normScope: "session"
-          });
-        }
-        ctx.globalAlpha = lHeat.opacity;
-        ctx.drawImage(staticLayerCache.liveHeatmapCanvas, 0, 0);
-      }
-
-      // Layer 8: Active Cursor Kinematics Path
-      if (lKin && lKin.visible && session && session.streams.pointer.length > 1) {
-        ctx.globalAlpha = lKin.opacity;
-        const pts = session.streams.pointer.slice(-90);
-        ctx.strokeStyle = "#10b981";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(pts[0].x_px, pts[0].y_px);
-        for (let i = 1; i < pts.length; i++) {
-          ctx.lineTo(pts[i].x_px, pts[i].y_px);
-        }
-        ctx.stroke();
-      }
-
-      ctx.restore();
-    }
-
-    function drawTrainEntity(ctx, tr) {
-      ctx.save();
-
-      const headX = tr.x + tr.w;
-      const headY = tr.y + tr.h / 2;
-      const beamGrad = ctx.createLinearGradient(headX, headY, headX + 150, headY);
-      beamGrad.addColorStop(0, "rgba(254, 249, 195, 0.62)");
-      beamGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
-      ctx.fillStyle = beamGrad;
-      ctx.beginPath();
-      ctx.moveTo(headX, headY - 9);
-      ctx.lineTo(headX + 150, headY - 26);
-      ctx.lineTo(headX + 150, headY + 26);
-      ctx.lineTo(headX, headY + 9);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.fillStyle = "rgba(2, 6, 23, 0.45)";
-      ctx.fillRect(tr.x + 4, tr.y + 5, tr.w, tr.h);
-
-      const locoW = 68;
-      const coachW = tr.w - locoW - 6;
-
-      ctx.fillStyle = "#dc2626";
-      ctx.strokeStyle = "#0f172a";
-      ctx.lineWidth = 1.8;
-      ctx.fillRect(tr.x, tr.y, coachW, tr.h);
-      ctx.strokeRect(tr.x, tr.y, coachW, tr.h);
-
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(tr.x + 2, tr.y + tr.h / 2 - 3, coachW - 4, 6);
-
-      ctx.fillStyle = "#0f172a";
-      for (let wx = tr.x + 12; wx < tr.x + coachW - 20; wx += 24) {
-        ctx.fillRect(wx, tr.y + 4, 15, 7);
-        ctx.fillRect(wx, tr.y + tr.h - 11, 15, 7);
-      }
-      const doorOpen = tr.state === "dwelling";
-      ctx.fillStyle = doorOpen ? "#10b981" : "#e2e8f0";
-      ctx.fillRect(tr.x + 36, tr.y + 2, doorOpen ? 24 : 13, 5);
-      ctx.fillRect(tr.x + coachW - 56, tr.y + 2, doorOpen ? 24 : 13, 5);
-
-      const locoX = tr.x + coachW + 6;
-      ctx.fillStyle = "#0f172a";
-      ctx.fillRect(tr.x + coachW, tr.y + tr.h / 2 - 4, 6, 8);
-
-      ctx.fillStyle = "#e2e8f0";
-      ctx.strokeStyle = "#0f172a";
-      ctx.lineWidth = 1.8;
-      ctx.fillRect(locoX, tr.y, locoW, tr.h);
-      ctx.strokeRect(locoX, tr.y, locoW, tr.h);
-
-      ctx.fillStyle = "#38bdf8";
-      ctx.fillRect(locoX + locoW - 24, tr.y + 1, 23, tr.h - 2);
-      ctx.fillStyle = "#dc2626";
-      ctx.fillRect(locoX + 2, tr.y + tr.h / 2 - 4, locoW - 22, 8);
-      ctx.fillStyle = "#0f172a";
-      ctx.fillRect(locoX + locoW - 14, tr.y + 5, 7, tr.h - 10);
-
-      ctx.fillStyle = "#fef08a";
-      ctx.beginPath();
-      ctx.arc(locoX + locoW - 2, tr.y + 8, 2.8, 0, Math.PI * 2);
-      ctx.arc(locoX + locoW - 2, tr.y + tr.h - 8, 2.8, 0, Math.PI * 2);
-      ctx.fill();
-
-      if (tr.isExpressHazard) {
-        ctx.fillStyle = "#fef2f2";
-        ctx.font = "bold 11px sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText("רכבת מתקרבת ללא עצירה", tr.x + coachW / 2, tr.y - 6);
-      }
-
-      ctx.restore();
-    }
-
-    function drawHumanFigureGeometry(ctx, x, y, r, heading, coatColor, strokeColor, isAnomaly = false, isStaffHighVis = false) {
-      ctx.save();
-      ctx.translate(x, y);
-
-      const sal = getSalienceProfile();
-      const shAlpha = isAnomaly ? sal.shadowAlpha : 0.35;
-      const shScale = isAnomaly ? sal.shadowScale : 1.0;
-      ctx.fillStyle = `rgba(2, 6, 23, ${shAlpha})`;
-      ctx.beginPath();
-      ctx.ellipse(2, 4, r * 1.05 * shScale, r * 0.85 * shScale, heading, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.rotate(heading || 0);
-
-      ctx.fillStyle = isStaffHighVis ? "#0F172A" : coatColor;
-      ctx.strokeStyle = isStaffHighVis ? "#FACC15" : strokeColor;
-      ctx.lineWidth = isStaffHighVis ? 2.2 : 1.8;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, r * 0.58, r * 1.05, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      if (isStaffHighVis) {
-        ctx.fillStyle = "#FACC15";
-        ctx.strokeStyle = "#78350F";
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.ellipse(0, -r * 0.68, r * 0.46, r * 0.38, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.ellipse(0, r * 0.68, r * 0.46, r * 0.38, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.fillStyle = "#38BDF8";
-        ctx.strokeStyle = "#FFFFFF";
-        ctx.lineWidth = 1.8;
-        ctx.beginPath();
-        ctx.arc(r * 0.14, 0, r * 0.45, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-      } else {
-        ctx.fillStyle = "#f8fafc";
-        ctx.strokeStyle = strokeColor;
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.arc(r * 0.14, 0, r * 0.44, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-      }
-
-      ctx.restore();
-    }
-
-    function drawTouchingSuitcase(ctx, bx, by, fillColor) {
-      ctx.save();
-      ctx.fillStyle = fillColor;
-      ctx.strokeStyle = "#3b0764";
-      ctx.lineWidth = 1.8;
-      ctx.fillRect(bx - 5, by - 5, 10, 10);
-      ctx.strokeRect(bx - 5, by - 5, 10, 10);
-      ctx.restore();
-    }
-
-    function drawHumanTopDownEntity(ctx, ent, r) {
-      const drawAng = ent.angle !== undefined ? ent.angle : (ent.heading || 0);
-      const isAnom = Boolean(ent.isAnomaly);
-      const scaledR = r * (ent.radiusScale || 1.0);
-
-      if (ent.kind === "regular" || ent.kind === "loitering_suspect" || ent.kind === "cabinet_tamperer" || ent.kind === "gate_breacher") {
-        const coat = ent.coatColor || SANDBOX_CONFIG.color_regular_passenger;
-        drawHumanFigureGeometry(ctx, ent.x, ent.y, scaledR, drawAng, coat, "#0f172a", isAnom, false);
-      } else if (ent.kind === "protest_member") {
-        const coat = ent.coatColor || SANDBOX_CONFIG.color_protest_group;
-        drawHumanFigureGeometry(ctx, ent.x, ent.y, scaledR, drawAng, coat, "#1e1b4b", isAnom, false);
-      } else if (ent.kind === "luggage") {
-        const coat = ent.coatColor || SANDBOX_CONFIG.color_luggage_passenger;
-        drawHumanFigureGeometry(ctx, ent.x, ent.y, scaledR, drawAng, coat, "#3b0764", isAnom, false);
-        if (!ent.detached) {
-          let bx, by;
-          if (ent.state === "seated") {
-            bx = ent.x + 8;
-            by = ent.y + 12;
+            if (u.leftLeg && u.rightLeg) {
+              u.leftLeg.rotation.z = Math.sin(phase) * swingAmp;
+              u.rightLeg.rotation.z = -Math.sin(phase) * swingAmp;
+            }
+            if (u.leftArm && u.rightArm) {
+              u.leftArm.rotation.z = -Math.sin(phase) * (swingAmp * 0.72);
+              u.rightArm.rotation.z = Math.sin(phase) * (swingAmp * 0.72);
+            }
           } else {
-            bx = ent.x - Math.cos(drawAng) * (scaledR + 3) - Math.sin(drawAng) * 5;
-            by = ent.y - Math.sin(drawAng) * (scaledR + 3) + Math.cos(drawAng) * 5;
+            // Standing idle / subtle breathing or protest huddle shift
+            const jitter = ent.kind === "protest_member"
+              ? Math.sin(now * 0.016 + (ent.idNumeric || 0)) * 0.06
+              : 0;
+            mesh.position.set(wx, 0, wz);
+            if (u.leftLeg && u.rightLeg) {
+              u.leftLeg.rotation.z = 0;
+              u.rightLeg.rotation.z = 0;
+            }
+            if (u.leftArm && u.rightArm) {
+              u.leftArm.rotation.z = jitter;
+              u.rightArm.rotation.z = -jitter;
+            }
+            if (u.upperBody) {
+              u.upperBody.rotation.z = jitter * 0.5;
+            }
           }
-          drawTouchingSuitcase(ctx, bx, by, coat);
+
+          // Smooth head/upper-torso look-back toward abandoned bag
+          if (u.headGroup) {
+            if (ent.kind === "luggage" && ent.detached && ent.bagAnchorX !== null && ent.bagAnchorY !== null) {
+              const targetLook = Math.atan2(ent.bagAnchorY - ent.y, ent.bagAnchorX - ent.x);
+              const relYaw = -targetLook - mesh.rotation.y;
+              u.headGroup.rotation.y = Math.sin(now * 0.004) > 0.25 ? relYaw * 0.65 : 0;
+            } else {
+              u.headGroup.rotation.y *= 0.88;
+            }
+          }
+
+          if (u.suitcaseMesh) {
+            u.suitcaseMesh.visible = !ent.detached;
+          }
+        } else {
+          mesh.position.set(wx, 0, wz);
+          if (u.pulseRing) {
+            const p = 0.9 + Math.sin(now * 0.01) * 0.18;
+            u.pulseRing.scale.set(p, p, 1);
+          }
         }
-      } else if (ent.kind === "abandoned_bag") {
-        const pulse = 0.55 + 0.45 * Math.sin(performance.now() * 0.01);
-        ctx.save();
-        ctx.fillStyle = `rgba(59, 7, 100, ${0.22 * pulse})`;
-        ctx.beginPath();
-        ctx.arc(ent.x, ent.y, 12 + pulse * 3, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = `rgba(126, 34, 206, ${0.55 * pulse})`;
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.arc(ent.x, ent.y, 11 + pulse * 2.5, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-        drawTouchingSuitcase(ctx, ent.x, ent.y, SANDBOX_CONFIG.color_luggage_passenger);
-      } else if (ent.kind === "staff") {
-        drawHumanFigureGeometry(ctx, ent.x, ent.y, scaledR, drawAng, "#0F172A", "#FACC15", false, true);
       }
+
+      for (const [id, mesh] of threeState.entityMeshes.entries()) {
+        if (!aliveIds.has(id)) {
+          threeState.scene.remove(mesh);
+          threeState.entityMeshes.delete(id);
+        }
+      }
+
+      // Sync 3D Trains
+      const aliveTrains = new Set();
+      for (const tr of simState.trains) {
+        aliveTrains.add(tr.id);
+        let tMesh = threeState.trainMeshes.get(tr.id);
+        if (!tMesh) {
+          tMesh = createTrainMesh(tr);
+          threeState.scene.add(tMesh);
+          threeState.trainMeshes.set(tr.id, tMesh);
+        }
+        tMesh.position.set(to3DX(tr.x + tr.w / 2), 0, to3DZ(tr.y + tr.h / 2));
+      }
+      for (const [id, tMesh] of threeState.trainMeshes.entries()) {
+        if (!aliveTrains.has(id)) {
+          threeState.scene.remove(tMesh);
+          threeState.trainMeshes.delete(id);
+        }
+      }
+
+      // Sync 3D 2-Stage Tracking Pin
+      const pinned = getPinnedEntity();
+      if (threeState.pinGroup) {
+        if (pinned && simState.pinStage > 0) {
+          const isRed = simState.pinStage === 2;
+          const pinColor = isRed ? 0xef4444 : 0xfacc15;
+          const pulse = 1 + Math.sin(now * (isRed ? 0.014 : 0.008)) * 0.14;
+          threeState.pinGroup.visible = true;
+          threeState.pinGroup.position.set(to3DX(pinned.x), 0, to3DZ(pinned.y));
+          threeState.pinFloorRing.scale.set(pulse, pulse, 1);
+          threeState.pinRingMat.color.setHex(pinColor);
+          threeState.pinBadgeMat.color.setHex(pinColor);
+          threeState.pinBadgeMat.emissive.setHex(pinColor);
+          threeState.pinBadge.position.y = 2.95 + Math.sin(now * 0.009) * 0.18;
+          threeState.pinBadge.rotation.y = now * 0.0025;
+        } else {
+          threeState.pinGroup.visible = false;
+        }
+      }
+
+      threeState.renderer.render(threeState.scene, threeState.camera);
     }
 
     function getEntityHoverLabel(ent) {
@@ -4403,7 +5213,63 @@ Focused, streamlined interactive surveillance simulator featuring:
       return "";
     }
 
-    function hitTestEntityOrTrain(mx, my) {
+    function projectClientToLogical3D(clientX, clientY) {
+      const wrap = document.getElementById("canvasWrapper");
+      if (!wrap) return { x: 500, y: 300 };
+      const rect = wrap.getBoundingClientRect();
+      if (!rect.width || !rect.height) return { x: 500, y: 300 };
+
+      if (threeState.camera && threeState.raycaster && threeState.groundPlane) {
+        const ndcX = ((clientX - rect.left) / rect.width) * 2 - 1;
+        const ndcY = -((clientY - rect.top) / rect.height) * 2 + 1;
+        threeState.raycaster.setFromCamera({ x: ndcX, y: ndcY }, threeState.camera);
+        const hitPt = new THREE.Vector3();
+        if (threeState.raycaster.ray.intersectPlane(threeState.groundPlane, hitPt)) {
+          return {
+            x: Math.max(0, Math.min(MAP_W, to2DX(hitPt.x))),
+            y: Math.max(0, Math.min(MAP_H, to2DY(hitPt.z)))
+          };
+        }
+      }
+
+      return {
+        x: Math.max(0, Math.min(MAP_W, ((clientX - rect.left) / rect.width) * MAP_W)),
+        y: Math.max(0, Math.min(MAP_H, ((clientY - rect.top) / rect.height) * MAP_H))
+      };
+    }
+
+    function hitTestEntityOrTrain(mx, my, clientX = null, clientY = null) {
+      // Primary 3D Raycast directly against clickable entity meshes (excluding staff)
+      if (clientX !== null && clientY !== null && threeState.camera && threeState.raycaster) {
+        const wrap = document.getElementById("canvasWrapper");
+        if (wrap) {
+          const rect = wrap.getBoundingClientRect();
+          const ndcX = ((clientX - rect.left) / rect.width) * 2 - 1;
+          const ndcY = -((clientY - rect.top) / rect.height) * 2 + 1;
+          threeState.raycaster.setFromCamera({ x: ndcX, y: ndcY }, threeState.camera);
+
+          const clickableGroups = [];
+          for (const ent of simState.entities) {
+            if (ent.kind === "staff") continue;
+            if (ent.spawnDelayMs && simState.activeTrial && simState.activeTrial.elapsedMs < ent.spawnDelayMs) continue;
+            const g = threeState.entityMeshes.get(ent.id);
+            if (g) clickableGroups.push(g);
+          }
+          const hits = threeState.raycaster.intersectObjects(clickableGroups, true);
+          for (const hit of hits) {
+            let obj = hit.object;
+            while (obj) {
+              if (obj.userData && obj.userData.entityId) {
+                const found = simState.entities.find(e => e.id === obj.userData.entityId);
+                if (found && found.kind !== "staff") return found;
+                break;
+              }
+              obj = obj.parent;
+            }
+          }
+        }
+      }
+
       const hitR = SANDBOX_CONFIG.click_hit_radius_px;
       const visibleEntities = simState.entities.filter(e =>
         e.kind !== "staff" &&
@@ -4438,7 +5304,7 @@ Focused, streamlined interactive surveillance simulator featuring:
         return;
       }
 
-      const hit = hitTestEntityOrTrain(mx, my);
+      const hit = hitTestEntityOrTrain(mx, my, clientX, clientY);
       const delayMs = SANDBOX_CONFIG.hover_delay_ms;
 
       if (hit) {
@@ -4498,14 +5364,22 @@ Focused, streamlined interactive surveillance simulator featuring:
       if (!rect.width || !rect.height) return;
 
       dock.style.display = "block";
-      const px = (pinned.x / MAP_W) * rect.width;
-      const py = (pinned.y / MAP_H) * rect.height;
+      let px = (pinned.x / MAP_W) * rect.width;
+      let py = (pinned.y / MAP_H) * rect.height;
+
+      if (threeState.camera) {
+        const v = new THREE.Vector3(to3DX(pinned.x), 1.6, to3DZ(pinned.y));
+        v.project(threeState.camera);
+        px = (v.x * 0.5 + 0.5) * rect.width;
+        py = (-v.y * 0.5 + 0.5) * rect.height;
+      }
+
       const dockW = dock.offsetWidth || 160;
       const dockH = dock.offsetHeight || 62;
 
-      let leftPx = px + 22;
+      let leftPx = px + 24;
       if (leftPx + dockW > rect.width - 10) {
-        leftPx = px - dockW - 22;
+        leftPx = px - dockW - 24;
       }
       leftPx = Math.max(8, Math.min(rect.width - dockW - 8, leftPx));
 
@@ -4608,11 +5482,11 @@ Focused, streamlined interactive surveillance simulator featuring:
       updateIncidentDockPosition();
     }
 
-    function handleCanvasInteractionClick(mx, my, nowTs) {
+    function handleCanvasInteractionClick(mx, my, nowTs, clientX = null, clientY = null) {
       if (nowTs - simState.lastActionClickTs < 150) return;
       simState.lastActionClickTs = nowTs;
 
-      const hit = hitTestEntityOrTrain(mx, my);
+      const hit = hitTestEntityOrTrain(mx, my, clientX, clientY);
       if (!hit || hit.kind === "train" || hit.kind === "staff") return;
 
       const currentlyPinned = getPinnedEntity();
@@ -5346,48 +6220,97 @@ Focused, streamlined interactive surveillance simulator featuring:
       const meanAuc = meanOf(trials.map(t => t.kin_auc));
       const meanEff = meanOf(trials.map(t => t.kin_efficiency));
 
-      const kpiContainer = document.getElementById("debriefKpiGrid");
-      if (kpiContainer) {
-        const kpis = [
-          {
-            label: "1. Level 1 Perception (Yellow Pin)",
-            val: l1Rate !== null ? `${l1Rate.toFixed(0)}%` : "N/A",
-            sub: `Mean Detection RT: ${fmtNum(l1MeanRt, 0, " ms")}`
-          },
-          {
-            label: "2. Level 2 Comprehension (Red Pin)",
-            val: l2Rate !== null ? `${l2Rate.toFixed(0)}%` : "N/A",
-            sub: `Conf RT: ${fmtNum(l2MeanRt, 0, " ms")} | Yellow Watch: ${fmtNum(meanYellowWatch, 0, " ms")}`
-          },
-          {
-            label: "3. Level 3 Projection (Dispatch)",
-            val: l3Rate !== null ? `${l3Rate.toFixed(0)}%` : "N/A",
-            sub: `Mean Lead Time: ${fmtNum(l3MeanLead, 0, " ms")}`
-          },
-          {
-            label: "4. Salience Contrast (Salient - Subtle)",
-            val: fmtNum(salienceDiff, 0, " ms"),
-            sub: `Salient: ${fmtNum(salientLead, 0, " ms")} | Subtle: ${fmtNum(subtleLead, 0, " ms")}`
-          },
-          {
-            label: "5. False Alarms & Revisions",
-            val: `${totalFa} FA / ${totalRev} Rev`,
-            sub: `Routine: ${faRoutine} | Hurrying Lure: ${faHurry} | Door Lure: ${faDoor}`
-          },
-          {
-            label: "6. Decision Hesitation (Kinematics)",
-            val: meanAuc !== null ? `${meanAuc.toFixed(3)} norm_area` : "N/A",
-            sub: `Path Efficiency: ${meanEff !== null ? meanEff.toFixed(2) : "N/A"} (0-1)`
-          }
-        ];
+      // Populate 4-Layer Hebrew Debrief Dashboard Cards
+      const hitsCount = trials.filter(t => t.outcome === "proactive_hit" || t.outcome === "late_hit").length;
+      const missesCount = trials.filter(t => t.outcome === "miss").length;
+      const eventWindowMs = SANDBOX_CONFIG.event_duration_ms || 60000;
+      const fmtMsPct = (val) => {
+        if (val === null || val === undefined || !Number.isFinite(val)) return "N/A";
+        const pct = ((val / eventWindowMs) * 100).toFixed(1);
+        return `${Math.round(val)} ms | ${pct}% מחלון האירוע`;
+      };
 
-        kpiContainer.innerHTML = kpis.map(k => `
+      const l1Grid = document.getElementById("debriefKpiGrid");
+      if (l1Grid) {
+        l1Grid.innerHTML = `
           <div class="kpi-card">
-            <div class="kpi-label ltr">${k.label}</div>
-            <div class="kpi-value ltr">${k.val}</div>
-            <div class="kpi-sub ltr">${k.sub}</div>
+            <div class="kpi-label">זמן זיהוי ראשוני (L1 RT: תחילת אירוע→צהוב)</div>
+            <div class="kpi-value ltr" style="font-size:1.08rem;">${fmtMsPct(l1MeanRt)}</div>
+            <div class="kpi-sub">זמן מ-Cue 1 onset ועד לנעילת סמן מעקב צהוב ראשון.</div>
           </div>
-        `).join("");
+          <div class="kpi-card">
+            <div class="kpi-label">זמן אימות במצב צהוב (Yellow Watch: L1→L2 צהוב לאדום)</div>
+            <div class="kpi-value ltr" style="font-size:1.08rem;">${fmtMsPct(meanYellowWatch)}</div>
+            <div class="kpi-sub">משך ההמתנה והאימות בין נעילת סמן צהוב (L1) לשדרוג לסמן אדום (L2).</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">זמן הבנה ואינטגרציה (L2 RT: Cue 2→אימות אדום)</div>
+            <div class="kpi-value ltr" style="font-size:1.08rem;">${fmtMsPct(l2MeanRt)}</div>
+            <div class="kpi-sub">זמן מהופעת דפוס ההתנהגות (Cue 2) ועד אישור סמן אדום (L2).</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">מרווח התערבות מוקדמת (L3 Lead: L2→L3 אדום להתערבות / PONR)</div>
+            <div class="kpi-value ltr" style="font-size:1.08rem;">${fmtMsPct(l3MeanLead)}</div>
+            <div class="kpi-sub">מרווח הזמן שנותר לפני נקודת האל-חזור (+ פרואקטיבי / - מאוחר).</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">HIT / MISS / FALSE ALARM (פגיעות / פספוסים / שווא)</div>
+            <div class="kpi-value ltr">${hitsCount} / ${missesCount} / ${totalFa}</div>
+            <div class="kpi-sub"><strong>HIT</strong>=${hitsCount} &bull; <strong>MISS</strong>=${missesCount} &bull; <strong>FALSE ALARM</strong>=${totalFa}</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">ביטולי סימון (Revisions ✕)</div>
+            <div class="kpi-value ltr">${totalRev}</div>
+            <div class="kpi-sub">מספר שחרורי סמן מעקב במהלך המשמרת.</div>
+          </div>
+        `;
+      }
+
+      // Layer 2: AOI Percentage Bars
+      const aoiBarsEl = document.getElementById("aoiPercentageBars");
+      if (aoiBarsEl) {
+        const pts = session.streams.pointer || [];
+        const maxStepMs = SANDBOX_CONFIG.heatmap_max_dwell_ms;
+        const aoiTotals = {
+          yellow_tracks: 0,
+          waiting_platform: 0,
+          entrance_turnstiles: 0,
+          locomotive_depot: 0
+        };
+        for (let i = 0; i < pts.length; i++) {
+          const p = pts[i];
+          const dt = i < pts.length - 1 ? Math.min(maxStepMs, Math.max(1, pts[i + 1].t_ms - p.t_ms)) : 16;
+          if (p.aoi === "yellow_warning_strip" || p.aoi === "tracks_danger_zone") {
+            aoiTotals.yellow_tracks += dt;
+          } else if (p.aoi === "waiting_platform") {
+            aoiTotals.waiting_platform += dt;
+          } else if (p.aoi === "entrance_hall" || p.aoi === "turnstiles") {
+            aoiTotals.entrance_turnstiles += dt;
+          } else if (p.aoi === "locomotive_depot") {
+            aoiTotals.locomotive_depot += dt;
+          }
+        }
+        const totalMs = Object.values(aoiTotals).reduce((a, b) => a + b, 0);
+        const bars = [
+          { label: "פס צהוב ומסילות", ms: aoiTotals.yellow_tracks, color: "#eab308" },
+          { label: "רציף מרכזי", ms: aoiTotals.waiting_platform, color: "#3b82f6" },
+          { label: "אולם כניסה ושערים", ms: aoiTotals.entrance_turnstiles, color: "#10b981" },
+          { label: "מתחם תפעול", ms: aoiTotals.locomotive_depot, color: "#ef4444" }
+        ];
+        aoiBarsEl.innerHTML = bars.map(b => {
+          const pct = totalMs > 0 ? ((b.ms / totalMs) * 100).toFixed(1) : "0.0";
+          return `
+            <div style="background:var(--bg-surface-2); border:1px solid var(--border-subtle); border-radius:var(--radius-sm); padding:8px 10px;">
+              <div style="display:flex; justify-content:space-between; font-size:0.82rem; margin-bottom:5px;">
+                <span>${b.label}</span>
+                <span class="mono ltr">${pct}%</span>
+              </div>
+              <div style="width:100%; height:8px; background:var(--bg-surface-3); border-radius:999px; overflow:hidden;">
+                <div style="width:${pct}%; height:100%; background:${b.color}; border-radius:999px;"></div>
+              </div>
+            </div>
+          `;
+        }).join("");
       }
 
       renderSvgLatencyChart(trials);
@@ -5398,6 +6321,8 @@ Focused, streamlined interactive surveillance simulator featuring:
       renderQualityAuditTable(trials);
       renderSessionMetaTable();
       renderAoiDwellTable();
+      renderAoiSdtSummaryTable(trials);
+      renderCameraDwellTable();
       renderTrialsSummaryTable();
       renderDictionaryTable("");
 
@@ -5731,24 +6656,54 @@ Focused, streamlined interactive surveillance simulator featuring:
         tbl.innerHTML = `<tbody><tr><td class="ltr" style="padding:14px;">No behavioral anomalies were injected during this sandbox session.</td></tr></tbody>`;
         return;
       }
+      const getTrialMeta = (t) => {
+        const scenarioToAoi = {
+          rail_hazard: "yellow_warning_strip / tracks",
+          depot_intrusion: "locomotive_depot",
+          gate_breach: "entrance_hall / turnstiles",
+          abandoned_luggage: "waiting_platform",
+          protest_coordination: "waiting_platform",
+          loitering_evasion: "waiting_platform"
+        };
+        const evs = (session.events || []).filter(e => e.trial_index === t.trial_index);
+        const rxEv = evs.find(e => e.type === "dispatch_forces" || e.type === "link_created" || e.type === "tag_suspect");
+        const zone = (rxEv && rxEv.aoi) ? rxEv.aoi : (scenarioToAoi[t.scenario_type] || "waiting_platform");
+        const refTime = rxEv ? rxEv.t_ms : (t.end_ms || t.onset_ms || 0);
+        let camUsed = "CAM 1";
+        const camEvs = (session.events || []).filter(e => e.type === "camera_switch" && e.t_ms <= refTime);
+        if (camEvs.length > 0) {
+          const lastCam = camEvs[camEvs.length - 1];
+          const m = String(lastCam.detail || "").match(/CAM\s*([1-5])/i);
+          if (m) camUsed = `CAM ${m[1]}`;
+        }
+        return { zone, camUsed };
+      };
+      const eventWindowMs = SANDBOX_CONFIG.event_duration_ms || 60000;
+      const fmtCellPct = (v) => v !== null ? `${v.toFixed(0)} ms (${((v / eventWindowMs) * 100).toFixed(1)}%)` : "";
+
       tbl.innerHTML = `
         <thead>
           <tr>
             <th class="ltr">#</th>
             <th class="ltr">Salience</th>
             <th class="ltr">Scenario</th>
-            <th class="ltr">Outcome</th>
-            <th class="ltr">L1 RT (ms)</th>
-            <th class="ltr">Yellow Watch (ms)</th>
-            <th class="ltr">L2 RT (ms)</th>
-            <th class="ltr">L3 Lead (ms)</th>
+            <th class="ltr">Zone (AOI)</th>
+            <th class="ltr">Camera Used</th>
+            <th class="ltr">Outcome (SDT)</th>
+            <th class="ltr">L1 RT (ms | %)</th>
+            <th class="ltr">Yellow Watch (L1→L2)</th>
+            <th class="ltr">L2 RT (Cue 2→L2)</th>
+            <th class="ltr">L3 Lead (L2→L3)</th>
             <th class="ltr">Kin AUC</th>
-            <th class="ltr">Kin Eff</th>
             <th class="ltr">FA / Rev</th>
           </tr>
         </thead>
         <tbody>
           ${session.trials.map(t => {
+            const { zone, camUsed } = getTrialMeta(t);
+            const sdtLabel = (t.outcome === "proactive_hit" || t.outcome === "late_hit")
+              ? "HIT"
+              : (t.outcome === "miss" ? "MISS" : t.outcome.toUpperCase());
             const bClass = t.outcome === "proactive_hit" ? "badge-hit"
               : t.outcome === "late_hit" ? "badge-late"
               : t.outcome === "miss" ? "badge-miss" : "badge-aborted";
@@ -5756,14 +6711,113 @@ Focused, streamlined interactive surveillance simulator featuring:
               <td class="ltr mono">${t.trial_index}</td>
               <td class="ltr mono">${t.salience_mode || "salient"}</td>
               <td class="ltr mono">${t.scenario_type}</td>
-              <td class="ltr"><span class="badge ${bClass}">${t.outcome}</span></td>
-              <td class="ltr mono">${t.L1_detection_rt_ms !== null ? t.L1_detection_rt_ms.toFixed(1) : ""}</td>
-              <td class="ltr mono">${t.yellow_watch_duration_ms !== null ? t.yellow_watch_duration_ms.toFixed(1) : ""}</td>
-              <td class="ltr mono">${t.L2_integration_rt_ms !== null ? t.L2_integration_rt_ms.toFixed(1) : ""}</td>
-              <td class="ltr mono">${t.L3_lead_time_ms !== null ? t.L3_lead_time_ms.toFixed(1) : ""}</td>
+              <td class="ltr mono">${escapeHtml(zone)}</td>
+              <td class="ltr mono">${camUsed}</td>
+              <td class="ltr"><span class="badge ${bClass}">${sdtLabel} (${t.outcome})</span></td>
+              <td class="ltr mono">${fmtCellPct(t.L1_detection_rt_ms)}</td>
+              <td class="ltr mono">${fmtCellPct(t.yellow_watch_duration_ms)}</td>
+              <td class="ltr mono">${fmtCellPct(t.L2_integration_rt_ms)}</td>
+              <td class="ltr mono">${fmtCellPct(t.L3_lead_time_ms)}</td>
               <td class="ltr mono">${t.kin_auc !== null ? t.kin_auc.toFixed(3) : ""}</td>
-              <td class="ltr mono">${t.kin_efficiency !== null ? t.kin_efficiency.toFixed(3) : ""}</td>
               <td class="ltr mono">${t.false_alarms_during_interval} / ${t.revisions_during_interval}</td>
+            </tr>`;
+          }).join("")}
+        </tbody>
+      `;
+    }
+
+    function renderAoiSdtSummaryTable(trials) {
+      const tbl = document.getElementById("aoiSdtSummaryTable");
+      if (!tbl || !session) return;
+      const groups = [
+        { key: "yellow_tracks", label: "yellow_warning_strip / tracks (פס צהוב ומסילות)", scenarios: ["rail_hazard"], aois: ["yellow_warning_strip", "tracks_danger_zone"] },
+        { key: "waiting_platform", label: "waiting_platform (רציף מרכזי)", scenarios: ["abandoned_luggage", "protest_coordination", "loitering_evasion"], aois: ["waiting_platform"] },
+        { key: "entrance_turnstiles", label: "entrance_hall / turnstiles (אולם כניסה ושערים)", scenarios: ["gate_breach"], aois: ["entrance_hall", "turnstiles"] },
+        { key: "locomotive_depot", label: "locomotive_depot (מתחם תפעול ובקרה)", scenarios: ["depot_intrusion"], aois: ["locomotive_depot"] }
+      ];
+      const faEvents = (session.events || []).filter(e => e.type === "false_alarm");
+
+      tbl.innerHTML = `
+        <thead>
+          <tr>
+            <th class="ltr">Zone (AOI)</th>
+            <th class="ltr">HIT (פגיעה)</th>
+            <th class="ltr">MISS (פספוס)</th>
+            <th class="ltr">FALSE ALARM (התראת שווא)</th>
+            <th class="ltr">Mean L1 RT</th>
+            <th class="ltr">Mean L2 Dwell (L1→L2)</th>
+            <th class="ltr">Mean L3 Lead (L2→L3)</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${groups.map(g => {
+            const gTrials = trials.filter(t => g.scenarios.includes(t.scenario_type));
+            const hits = gTrials.filter(t => t.outcome === "proactive_hit" || t.outcome === "late_hit").length;
+            const misses = gTrials.filter(t => t.outcome === "miss").length;
+            const fas = faEvents.filter(e => g.aois.includes(e.aoi)).length;
+            const mL1 = meanOf(gTrials.map(t => t.L1_detection_rt_ms));
+            const mL2 = meanOf(gTrials.map(t => t.yellow_watch_duration_ms));
+            const mL3 = meanOf(gTrials.map(t => t.L3_lead_time_ms));
+            return `<tr>
+              <td class="ltr">${escapeHtml(g.label)}</td>
+              <td class="ltr mono"><strong>${hits}</strong></td>
+              <td class="ltr mono"><strong>${misses}</strong></td>
+              <td class="ltr mono"><strong>${fas}</strong></td>
+              <td class="ltr mono">${fmtNum(mL1, 0, " ms")}</td>
+              <td class="ltr mono">${fmtNum(mL2, 0, " ms")}</td>
+              <td class="ltr mono">${fmtNum(mL3, 0, " ms")}</td>
+            </tr>`;
+          }).join("")}
+        </tbody>
+      `;
+    }
+
+    function renderCameraDwellTable() {
+      const tbl = document.getElementById("cameraDwellTable");
+      if (!tbl || !session) return;
+      const camMeta = {
+        1: { name: "CAM 1 — מבט כללי", aoi: "waiting_platform / overview" },
+        2: { name: "CAM 2 — אולם כניסה ושערים", aoi: "entrance_hall / turnstiles" },
+        3: { name: "CAM 3 — רציף מרכזי ופס צהוב", aoi: "yellow_warning_strip / tracks" },
+        4: { name: "CAM 4 — מתחם תפעול ובקרה", aoi: "locomotive_depot" },
+        5: { name: "CAM 5 — תקריב רציף 90°", aoi: "waiting_platform (top-down)" }
+      };
+      const dwellMs = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+      const switches = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+      const totalDurMs = Math.max(1, session.meta.duration_ms || 0);
+      const camEvents = (session.events || []).filter(e => e.type === "camera_switch").sort((a, b) => a.t_ms - b.t_ms);
+
+      let curCam = 1;
+      let curT = 0;
+      for (const ev of camEvents) {
+        dwellMs[curCam] += Math.max(0, ev.t_ms - curT);
+        const m = String(ev.detail || "").match(/CAM\s*([1-5])/i);
+        const nextCam = m ? Number(m[1]) : curCam;
+        switches[nextCam] = (switches[nextCam] || 0) + 1;
+        curCam = nextCam;
+        curT = ev.t_ms;
+      }
+      dwellMs[curCam] += Math.max(0, totalDurMs - curT);
+      const totalSum = Object.values(dwellMs).reduce((a, b) => a + b, 0) || 1;
+
+      tbl.innerHTML = `
+        <thead>
+          <tr>
+            <th class="ltr">Camera</th>
+            <th class="ltr">Main AOI Covered</th>
+            <th class="ltr">Switches In</th>
+            <th class="ltr">Dwell Time (sec | %)</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${[1, 2, 3, 4, 5].map(id => {
+            const sec = (dwellMs[id] / 1000).toFixed(1);
+            const pct = ((dwellMs[id] / totalSum) * 100).toFixed(1);
+            return `<tr>
+              <td class="ltr mono"><strong>${camMeta[id].name}</strong></td>
+              <td class="ltr">${camMeta[id].aoi}</td>
+              <td class="ltr mono">${switches[id]}</td>
+              <td class="ltr mono">${sec} s | ${pct}%</td>
             </tr>`;
           }).join("")}
         </tbody>
@@ -6091,6 +7145,7 @@ Focused, streamlined interactive surveillance simulator featuring:
       const label = document.getElementById("inputSessionLabel")?.value || "DEMO_01";
       initNewSession(label);
       showScreen("screenSim");
+      initThreeScene();
       toggleLayerPanelCollapse(true);
       resetDefaultLayers("start");
       syncSandboxSalienceButtons();
@@ -6127,7 +7182,7 @@ Focused, streamlined interactive surveillance simulator featuring:
       if (lugLbl) lugLbl.textContent = `${initRatio}%`;
 
       updateSandboxDrawerTelemetry();
-      logRawEvent("sandbox_start", "Live Sandbox simulation started");
+      logRawEvent("sandbox_start", "Live Sandbox 3D simulation started");
       startMainAnimationLoop();
     }
 
@@ -6190,6 +7245,19 @@ Focused, streamlined interactive surveillance simulator featuring:
       document.getElementById("btnDismissRecovery")?.addEventListener("click", () => {
         const banner = document.getElementById("recoveryBanner");
         if (banner) banner.style.display = "none";
+      });
+
+      // 3D Camera Angle Toggle
+      document.getElementById("btnCameraToggle")?.addEventListener("click", () => {
+        applyCameraMode(threeState.cameraMode === "cctv" ? "topdown" : "cctv");
+      });
+
+      // Multi-Camera CCTV Switcher Bar Buttons
+      document.querySelectorAll("#cctvCamBar button[data-cam-id]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const camId = Number(btn.getAttribute("data-cam-id"));
+          if (CAMERAS[camId]) switchCctvCamera(camId, false, "button");
+        });
       });
 
       // Top-Docked Live Sandbox Control Bar
@@ -6324,35 +7392,29 @@ Focused, streamlined interactive surveillance simulator featuring:
       });
       document.getElementById("btnLayersResetStart")?.addEventListener("click", () => resetDefaultLayers("panel"));
 
-      // Stage Pointer Sampling & 2-Stage Progressive Pin Click
+      // 3D Stage Pointer Sampling (Raycasting) & 2-Stage Progressive Pin Click
       const wrapper = document.getElementById("canvasWrapper");
-      const canvas = document.getElementById("stationCanvas");
+      const threeContainer = document.getElementById("threeContainer");
 
       wrapper?.addEventListener("pointermove", (e) => {
         if (!simState.running) return;
-        const rect = wrapper.getBoundingClientRect();
-        if (!rect.width || !rect.height) return;
         const events = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : [e];
         for (const ev of events) {
-          const sx = ((ev.clientX - rect.left) / rect.width) * MAP_W;
-          const sy = ((ev.clientY - rect.top) / rect.height) * MAP_H;
-          simState.pointerX = sx;
-          simState.pointerY = sy;
+          const pt = projectClientToLogical3D(ev.clientX, ev.clientY);
+          simState.pointerX = pt.x;
+          simState.pointerY = pt.y;
           const relT = (ev.timeStamp || performance.now()) - SESSION_START_T0;
-          recordPointerSample(relT, sx, sy);
+          recordPointerSample(relT, pt.x, pt.y);
         }
-        const lastSx = ((e.clientX - rect.left) / rect.width) * MAP_W;
-        const lastSy = ((e.clientY - rect.top) / rect.height) * MAP_H;
-        updateHoverState(lastSx, lastSy, e.clientX, e.clientY, performance.now());
+        const lastPt = projectClientToLogical3D(e.clientX, e.clientY);
+        updateHoverState(lastPt.x, lastPt.y, e.clientX, e.clientY, performance.now());
       });
 
-      canvas?.addEventListener("click", (e) => {
+      threeContainer?.addEventListener("click", (e) => {
         if (!simState.running) return;
-        const rect = wrapper.getBoundingClientRect();
-        const mx = ((e.clientX - rect.left) / rect.width) * MAP_W;
-        const my = ((e.clientY - rect.top) / rect.height) * MAP_H;
-        logRawEvent("click", "Canvas click", { x: mx, y: my, button: e.button });
-        handleCanvasInteractionClick(mx, my, performance.now());
+        const pt = projectClientToLogical3D(e.clientX, e.clientY);
+        logRawEvent("click", "3D stage click", { x: pt.x, y: pt.y, button: e.button });
+        handleCanvasInteractionClick(pt.x, pt.y, performance.now(), e.clientX, e.clientY);
       });
 
       // Debrief Controls & Heatmap Sliders
@@ -6394,6 +7456,11 @@ Focused, streamlined interactive surveillance simulator featuring:
       // Escape Abort & Window Focus/Resize Diagnostics
       window.addEventListener("keydown", (e) => {
         if (e.repeat) return;
+        const tag = e.target && e.target.tagName ? e.target.tagName.toUpperCase() : "";
+        const isTyping = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (e.target && e.target.isContentEditable);
+        if (!isTyping && simState.running && ["1", "2", "3", "4", "5"].includes(e.key)) {
+          switchCctvCamera(Number(e.key), false, "hotkey");
+        }
         if (session) {
           logRawEvent("keydown", `Key pressed: ${e.key}`, { key: e.key, code: e.code, repeat: e.repeat });
         }
@@ -6411,6 +7478,15 @@ Focused, streamlined interactive surveillance simulator featuring:
       window.addEventListener("resize", () => {
         staticLayerCache.baseDirty = true;
         staticLayerCache.dangerDirty = true;
+        const container = document.getElementById("threeContainer");
+        if (threeState.renderer && threeState.camera && container) {
+          const w = container.clientWidth || 1000;
+          const h = container.clientHeight || 600;
+          threeState.camera.aspect = w / h;
+          threeState.camera.updateProjectionMatrix();
+          threeState.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+          threeState.renderer.setSize(w, h, false);
+        }
         if (session) {
           logRawEvent("resize", `${window.innerWidth}x${window.innerHeight}`);
         }
