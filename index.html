@@ -2484,6 +2484,9 @@ Focused, streamlined interactive surveillance simulator featuring:
         L3_dispatched: 0,
         L3_proactive: 0,
         L3_lead_time_ms: null,
+        stageAtL1: null,
+        stageAtL2: null,
+        stageAtL3: null,
         correct: 0,
         rt_ms: null,
         outcome: "active",
@@ -2748,6 +2751,7 @@ Focused, streamlined interactive surveillance simulator featuring:
         },
         record: trialRecord,
         elapsedMs: 0,
+        narrativeStage: "precursor",
         onsetLogged: false,
         cue2Logged: false,
         ponrLogged: false,
@@ -2935,7 +2939,7 @@ Focused, streamlined interactive surveillance simulator featuring:
 
       const sepRadius = overrideSepRadius !== null
         ? overrideSepRadius
-        : (ent.kind === "protest_member" ? 11 : 24);
+        : (ent.kind === "protest_member" ? 11 : 34);
       const steerAcc = { x: 0, y: 0 };
 
       // Wide "empty ring" avoidance zone (radius 88px) around radial gathering for routine citizens
@@ -2962,8 +2966,8 @@ Focused, streamlined interactive surveillance simulator featuring:
         const oDist = Math.hypot(odx, ody);
         if (oDist > 0.1 && oDist < sepRadius) {
           const push = (sepRadius - oDist) / sepRadius;
-          steerAcc.x += (odx / oDist) * push * 0.42;
-          steerAcc.y += (ody / oDist) * push * 0.42;
+          steerAcc.x += (odx / oDist) * push * 0.72;
+          steerAcc.y += (ody / oDist) * push * 0.72;
         }
       }
 
@@ -3143,13 +3147,15 @@ Focused, streamlined interactive surveillance simulator featuring:
             } else {
               const rng = mulberry32(Math.round(simState.shiftElapsedMs) + i * 41);
               const roll = rng();
-              if (roll < 0.34) {
+              if (roll < 0.28) {
                 ent.state = "checking_board";
-              } else if (roll < 0.64) {
+              } else if (roll < 0.52) {
                 ent.state = "visiting_kiosk";
+              } else if (roll < 0.62) {
+                ent.state = "exiting";
               } else {
                 ent.state = "pacing_concourse";
-                ent.concoursePacePt = { x: 250 + rng() * 480, y: 74 + rng() * 225 };
+                ent.concoursePacePt = { x: 235 + rng() * 545, y: 68 + rng() * 268 };
               }
             }
           }
@@ -3271,8 +3277,17 @@ Focused, streamlined interactive surveillance simulator featuring:
                 if (freeSeat) {
                   ent.seatSlot = freeSeat;
                   ent.state = "walking_to_bench";
+                } else if (rng() < 0.10) {
+                  ent.state = "exiting";
                 } else {
-                  ent.concoursePacePt = { x: 250 + rng() * 480, y: 74 + rng() * 225 };
+                  const spotRoll = rng();
+                  if (spotRoll < 0.35) {
+                    ent.concoursePacePt = { x: 240 + rng() * 520, y: 318 + rng() * 38 };
+                  } else if (spotRoll < 0.65) {
+                    ent.concoursePacePt = { x: 295 + rng() * 140, y: 245 + rng() * 75 };
+                  } else {
+                    ent.concoursePacePt = { x: 240 + rng() * 540, y: 74 + rng() * 220 };
+                  }
                 }
               }
             }
@@ -3354,6 +3369,7 @@ Focused, streamlined interactive surveillance simulator featuring:
 
         if (!act.cue2Logged && act.elapsedMs >= cue2Ms) {
           act.cue2Logged = true;
+          act.narrativeStage = "core_action";
           act.record.cue2_onset_actual_ms = round3(nowRelMs());
           if (scen === "rail_hazard") {
             const tr = spawnTrackTrain({
@@ -3401,6 +3417,7 @@ Focused, streamlined interactive surveillance simulator featuring:
 
         if (!act.ponrLogged && act.elapsedMs >= ponrMs) {
           act.ponrLogged = true;
+          act.narrativeStage = "escalation";
           act.record.ponr_ms = round3(nowRelMs());
           logRawEvent("ponr_reached", `Point of no return reached (${scen})`, {
             trial_index: act.spec.trial_index
@@ -4542,6 +4559,35 @@ Focused, streamlined interactive surveillance simulator featuring:
         realismGroup.add(pickupTray);
       }
 
+      const pinGroup = new THREE.Group();
+      pinGroup.visible = false;
+      const pinRingMat = new THREE.MeshBasicMaterial({
+        color: 0xfacc15,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.9,
+        depthWrite: false
+      });
+      const pinFloorRing = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.86, 32), pinRingMat);
+      pinFloorRing.rotation.x = -Math.PI / 2;
+      pinFloorRing.position.y = 0.08;
+      pinFloorRing.renderOrder = 10;
+      const pinBadgeMat = new THREE.MeshStandardMaterial({
+        color: 0xfacc15,
+        emissive: 0xfacc15,
+        emissiveIntensity: 0.85,
+        roughness: 0.25
+      });
+      const pinBadge = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), pinBadgeMat);
+      pinBadge.position.y = 2.95;
+      pinGroup.add(pinFloorRing, pinBadge);
+      scene.add(pinGroup);
+      threeState.pinGroup = pinGroup;
+      threeState.pinFloorRing = pinFloorRing;
+      threeState.pinBadge = pinBadge;
+      threeState.pinRingMat = pinRingMat;
+      threeState.pinBadgeMat = pinBadgeMat;
+
       scene.add(realismGroup);
       threeState.initialized = true;
       try { applyStationRealismUpgrade(); } catch (err) { console.error("Realism upgrade error:", err); }
@@ -5258,13 +5304,10 @@ Focused, streamlined interactive surveillance simulator featuring:
           const hits = threeState.raycaster.intersectObjects(clickableGroups, true);
           for (const hit of hits) {
             let obj = hit.object;
-            while (obj) {
-              if (obj.userData && obj.userData.entityId) {
-                const found = simState.entities.find(e => e.id === obj.userData.entityId);
-                if (found && found.kind !== "staff") return found;
-                break;
-              }
-              obj = obj.parent;
+            while (obj && !obj.userData?.entityId) obj = obj.parent;
+            if (obj && obj.userData?.entityId) {
+              const found = simState.entities.find(e => e.id === obj.userData.entityId);
+              if (found && found.kind !== "staff") return found;
             }
           }
         }
@@ -5391,9 +5434,16 @@ Focused, streamlined interactive surveillance simulator featuring:
     }
 
     function clearSelectionState() {
+      const prev = getPinnedEntity();
+      if (prev) prev.tagState = "none";
       simState.pinnedEntityId = null;
       simState.pinStage = 0;
       simState.stage1PinTimestampMs = null;
+
+      if (threeState.pinGroup) {
+        threeState.pinGroup.visible = false;
+      }
+
       const dock = document.getElementById("incidentDock");
       if (dock) {
         dock.style.display = "none";
@@ -5409,9 +5459,32 @@ Focused, streamlined interactive surveillance simulator featuring:
     }
 
     function setStage1YellowPin(ent) {
+      const prev = getPinnedEntity();
+      if (prev && prev.id !== ent.id) prev.tagState = "none";
+      ent.tagState = "yellow";
       simState.pinnedEntityId = ent.id;
       simState.pinStage = 1;
       simState.stage1PinTimestampMs = nowRelMs();
+
+      if (threeState.pinGroup) {
+        threeState.pinGroup.visible = true;
+        threeState.pinGroup.position.set(to3DX(ent.x), 0, to3DZ(ent.y));
+        if (threeState.pinFloorRing) {
+          threeState.pinFloorRing.visible = true;
+          threeState.pinFloorRing.position.y = 0.08;
+          threeState.pinFloorRing.renderOrder = 10;
+        }
+        if (threeState.pinRingMat) {
+          threeState.pinRingMat.color.setHex(0xfacc15);
+          threeState.pinRingMat.transparent = true;
+          threeState.pinRingMat.opacity = 0.9;
+          threeState.pinRingMat.depthWrite = false;
+        }
+        if (threeState.pinBadgeMat) {
+          threeState.pinBadgeMat.color.setHex(0xfacc15);
+          threeState.pinBadgeMat.emissive.setHex(0xfacc15);
+        }
+      }
 
       const dock = document.getElementById("incidentDock");
       if (dock) {
@@ -5424,6 +5497,7 @@ Focused, streamlined interactive surveillance simulator featuring:
     }
 
     function upgradeToStage2RedConfirmedPin(ent) {
+      ent.tagState = "red";
       simState.pinnedEntityId = ent.id;
       simState.pinStage = 2;
 
@@ -5465,6 +5539,7 @@ Focused, streamlined interactive surveillance simulator featuring:
         if (act.record.L2_linked === 0) {
           act.record.L2_linked = 1;
           act.record.L2_correct_target = 1;
+          act.record.stageAtL2 = act.narrativeStage || "precursor";
           const refStart = act.record.cue2_onset_actual_ms !== null
             ? act.record.cue2_onset_actual_ms
             : act.record.onset_ms;
@@ -5483,19 +5558,22 @@ Focused, streamlined interactive surveillance simulator featuring:
     }
 
     function handleCanvasInteractionClick(mx, my, nowTs, clientX = null, clientY = null) {
-      if (nowTs - simState.lastActionClickTs < 150) return;
+      if (nowTs - simState.lastActionClickTs < 100) return;
       simState.lastActionClickTs = nowTs;
 
       const hit = hitTestEntityOrTrain(mx, my, clientX, clientY);
       if (!hit || hit.kind === "train" || hit.kind === "staff") return;
 
       const currentlyPinned = getPinnedEntity();
-      if (currentlyPinned && currentlyPinned.id === hit.id && simState.pinStage === 1) {
+      if (currentlyPinned && currentlyPinned.id === hit.id && hit.tagState === "yellow") {
         upgradeToStage2RedConfirmedPin(hit);
+        renderStationCanvas();
         return;
       }
 
-      setStage1YellowPin(hit);
+      if (!hit.tagState || hit.tagState === "none" || hit.tagState !== "yellow") {
+        setStage1YellowPin(hit);
+      }
 
       const act = simState.activeTrial;
       const isAnom = isEntityPartOfActiveAnomaly(hit);
@@ -5503,6 +5581,7 @@ Focused, streamlined interactive surveillance simulator featuring:
         if (act.record.L1_tagged === 0) {
           act.record.L1_tagged = 1;
           act.record.L1_detection_rt_ms = round3(Math.max(0, nowRelMs() - act.record.onset_ms));
+          act.record.stageAtL1 = act.narrativeStage || "precursor";
         }
         logRawEvent("tag_suspect", `Locked Yellow Tracking Pin on ${hit.id}`, {
           target_id: hit.id,
@@ -5520,6 +5599,7 @@ Focused, streamlined interactive surveillance simulator featuring:
           y: my
         });
       }
+      renderStationCanvas();
     }
 
     function classifyFalseAlarmCategory(ent) {
@@ -5547,6 +5627,7 @@ Focused, streamlined interactive surveillance simulator featuring:
         act.record.L3_dispatched = 1;
         act.record.L3_proactive = isProactive ? 1 : 0;
         act.record.L3_lead_time_ms = round3(leadMs);
+        act.record.stageAtL3 = act.narrativeStage || "escalation";
         act.record.rt_ms = round3(Math.max(0, nowRel - act.record.onset_ms));
         act.record.outcome = isProactive ? "proactive_hit" : "late_hit";
         logRawEvent("dispatch_forces", `Dispatched security on anomaly (${act.record.outcome})`, {
